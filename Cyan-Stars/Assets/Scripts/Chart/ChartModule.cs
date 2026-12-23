@@ -132,6 +132,456 @@ namespace CyanStars.Chart
             return results;
         }
 
+        /// <summary>
+        /// 把外部谱包目录复制进玩家谱包目录
+        /// </summary>
+        /// <param name="sourceFolderPath">外部谱包目录的绝对路径（谱包索引文件所在目录），仅支持普通本地路径</param>
+        /// <param name="copiedChartPackFilePath">复制后的谱包索引文件绝对路径</param>
+        /// <returns>是否复制成功</returns>
+        /// <remarks>
+        /// <para>已存在同名谱包目录时依次追加 (1)、(2) 等后缀</para>
+        /// <para>不允许导入已位于游戏数据目录内的谱包</para>
+        /// </remarks>
+        private bool TryCopyChartPackToPlayerFolder(string sourceFolderPath, out string copiedChartPackFilePath)
+        {
+            copiedChartPackFilePath = "";
+
+            if (string.IsNullOrEmpty(sourceFolderPath) || !Directory.Exists(sourceFolderPath))
+            {
+                Debug.LogError($"要导入的谱包目录不存在：{sourceFolderPath}");
+                return false;
+            }
+
+            string sourceChartPackFilePath = PathUtil.Combine(sourceFolderPath, ChartPackIOHelper.ChartPackFileName);
+            if (!File.Exists(sourceChartPackFilePath))
+            {
+                Debug.LogError($"要导入的谱包目录里没有 {ChartPackIOHelper.ChartPackFileName}：{sourceFolderPath}");
+                return false;
+            }
+
+            string sourceFolderName = PathUtil.GetName(sourceFolderPath);
+            if (string.IsNullOrEmpty(sourceFolderName))
+            {
+                Debug.LogError($"无法获取谱包目录的名称：{sourceFolderPath}");
+                return false;
+            }
+
+            string targetFolderPath = PathUtil.Combine(
+                GameRoot.File.GetAppPath(AppPathKind.PlayerChartPacks), sourceFolderName);
+
+            // 导入的方向性校验由 FileManager 统一完成，失败原因见日志
+            if (!GameRoot.File.TryImportFolder(sourceFolderPath, targetFolderPath, out string copiedFolderPath, out _))
+                return false;
+
+            copiedChartPackFilePath = PathUtil.Combine(copiedFolderPath, ChartPackIOHelper.ChartPackFileName);
+            return true;
+        }
+
+        /// <summary>
+        /// 导入一份外部谱包到玩家谱包目录，加载成功后追加到列表并选中
+        /// </summary>
+        public async Task<RuntimeChartPack?> ImportChartPackAsync(string sourceFolderPath)
+        {
+            if (!TryCopyChartPackToPlayerFolder(sourceFolderPath, out string copiedFilePath))
+                return null;
+
+            ChartPackLoadResult result = await ChartPackIOHelper.LoadChartPackAsync(copiedFilePath);
+            if (result.ChartPack == null)
+            {
+                CleanupChartPackFolder(Path.GetDirectoryName(PathUtil.Normalize(copiedFilePath))!);
+                return null;
+            }
+
+            return AddAndSelectCopiedChartPack(result.ChartPack);
+        }
+
+        /// <summary>
+        /// 复制一个谱包并选中副本，内置谱包副本写入玩家谱包目录，副本使用新的 Uid
+        /// </summary>
+        public async Task<RuntimeChartPack?> CopyChartPackAsync(int index)
+        {
+            if (index < 0 || index >= runtimeChartPacks.Count)
+            {
+                Debug.LogWarning($"谱包无法复制：{index}");
+                return null;
+            }
+
+            RuntimeChartPack source = runtimeChartPacks[index];
+            return source.IsInternal
+                ? await CopyInternalChartPackAsync(source)
+                : await CopyPlayerChartPackAsync(source);
+        }
+
+        /// <summary>
+        /// 判断一个谱包能否删除
+        /// </summary>
+        public bool CanDeleteChartPack(int index) =>
+            index >= 0 && index < runtimeChartPacks.Count && !runtimeChartPacks[index].IsInternal;
+
+        /// <summary>
+        /// 删除一个玩家谱包，并同步调整选中项与顺序文件
+        /// </summary>
+        public bool DeleteChartPack(int index)
+        {
+            if (!CanDeleteChartPack(index))
+                return false;
+
+            RuntimeChartPack chartPack = runtimeChartPacks[index];
+            if (!ChartPackWorkspaceStorage.TryDeleteChartPackFolder(chartPack.WorkspacePath, out string deleteError))
+            {
+                Debug.LogError(deleteError);
+                return false;
+            }
+
+            runtimeChartPacks.RemoveAt(index);
+            AdjustChartPackSelectionAfterRemoved(index);
+            if (!TrySaveCurrentChartPackOrder())
+                Debug.LogWarning("删除谱包后保存谱包顺序失败");
+
+            NotifyChartDataChanged();
+            return true;
+        }
+
+        private async Task<RuntimeChartPack?> CopyPlayerChartPackAsync(RuntimeChartPack source)
+        {
+            if (!FolderUtil.TryCopyFolder(
+                    GameRoot.File.Environment,
+                    source.WorkspacePath,
+                    source.WorkspacePath,
+                    FolderCopyMode.UniqueName,
+                    out string copiedFolderPath))
+            {
+                return null;
+            }
+
+            string copiedChartPackFilePath =
+                PathUtil.Combine(copiedFolderPath, ChartPackIOHelper.ChartPackFileName);
+            RuntimeChartPack? copiedChartPack = await LoadCopiedChartPackAsync(copiedChartPackFilePath);
+            if (copiedChartPack == null)
+            {
+                CleanupChartPackFolder(copiedFolderPath);
+                return null;
+            }
+
+            return AddAndSelectCopiedChartPack(copiedChartPack);
+        }
+
+        private async Task<RuntimeChartPack?> CopyInternalChartPackAsync(RuntimeChartPack source)
+        {
+            string targetFolderPath = CreateUniqueFolderPath(
+                PathUtil.Combine(PlayerChartPacksRootPath, PathUtil.GetName(source.WorkspacePath)));
+            RuntimeChartPack? copiedChartPack = await WriteInternalChartPackCopyAsync(source, targetFolderPath);
+            if (copiedChartPack == null)
+            {
+                CleanupChartPackFolder(targetFolderPath);
+                return null;
+            }
+
+            return AddAndSelectCopiedChartPack(copiedChartPack);
+        }
+
+        /// <summary>
+        /// 把内置谱包的文件写入目标目录，再从副本索引文件读取数据并重置 Uid
+        /// </summary>
+        /// <param name="source">要复制的内置谱包</param>
+        /// <param name="targetFolderPath">副本写入的目标目录</param>
+        /// <returns>副本对应的谱包；失败时为 null</returns>
+        private static async Task<RuntimeChartPack?> WriteInternalChartPackCopyAsync(
+            RuntimeChartPack source,
+            string targetFolderPath
+        )
+        {
+            string copiedChartPackFilePath =
+                PathUtil.Combine(targetFolderPath, ChartPackIOHelper.ChartPackFileName);
+
+            try
+            {
+                if (!await TryCopyInternalFileAsync(source.SourcePath, copiedChartPackFilePath))
+                    return null;
+
+                ChartPackLoadResult loadResult = await ChartPackIOHelper.LoadChartPackAsync(copiedChartPackFilePath);
+                if (loadResult.ChartPack == null)
+                    return null;
+
+                ChartPackData copiedData = loadResult.ChartPack.ChartPackData;
+                foreach (string relativeFilePath in CollectReferencedRelativeFilePaths(copiedData))
+                {
+                    string sourceFilePath = PathUtil.Combine(source.WorkspacePath, relativeFilePath);
+                    string targetFilePath = PathUtil.Combine(targetFolderPath, relativeFilePath);
+                    if (!await TryCopyInternalFileAsync(sourceFilePath, targetFilePath))
+                        return null;
+                }
+
+                RegenerateChartPackUids(copiedData);
+                if (!ChartPackWorkspaceStorage.TryWriteChartPackData(copiedChartPackFilePath, copiedData, out string error))
+                {
+                    Debug.LogError(error);
+                    return null;
+                }
+
+                return loadResult.ChartPack;
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"写入谱包副本失败：{targetFolderPath}（{e.Message}）");
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// 读取谱包索引文件副本，重置谱包与谱面 Uid 后写回文件
+        /// </summary>
+        /// <param name="copiedChartPackFilePath">副本谱包索引文件的路径</param>
+        /// <returns>加载并更新后的谱包；失败时为 null</returns>
+        private static async Task<RuntimeChartPack?> LoadCopiedChartPackAsync(string copiedChartPackFilePath)
+        {
+            ChartPackLoadResult loadResult = await ChartPackIOHelper.LoadChartPackAsync(copiedChartPackFilePath);
+            if (loadResult.ChartPack == null)
+                return null;
+
+            ChartPackData copiedData = loadResult.ChartPack.ChartPackData;
+            RegenerateChartPackUids(copiedData);
+            if (!ChartPackWorkspaceStorage.TryWriteChartPackData(copiedChartPackFilePath, copiedData, out string error))
+            {
+                Debug.LogError(error);
+                return null;
+            }
+
+            return loadResult.ChartPack;
+        }
+
+        private static async Task<bool> TryCopyInternalFileAsync(string sourceFilePath, string targetFilePath)
+        {
+            using var handler = GameRoot.Asset.LoadAssetAsync<byte[]>(sourceFilePath);
+            if (!handler.IsDone)
+                await handler;
+
+            if (handler.Asset == null)
+            {
+                Debug.LogError($"读取内置谱包资源失败：{sourceFilePath}");
+                return false;
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(targetFilePath)!);
+            File.WriteAllBytes(targetFilePath, handler.Asset);
+            return true;
+        }
+
+        private static HashSet<string> CollectReferencedRelativeFilePaths(ChartPackData chartPackData)
+        {
+            var relativeFilePaths = new HashSet<string>(PathUtil.PathComparer);
+            string? coverFilePath = chartPackData.CoverFilePath;
+            if (!string.IsNullOrEmpty(coverFilePath))
+                relativeFilePaths.Add(PathUtil.Normalize(coverFilePath));
+            foreach (MusicVersionData musicVersion in chartPackData.MusicVersionDatas)
+            {
+                if (!string.IsNullOrEmpty(musicVersion.AudioFilePath))
+                    relativeFilePaths.Add(PathUtil.Normalize(musicVersion.AudioFilePath));
+            }
+            foreach (ChartMetaData chartMetaData in chartPackData.ChartMetaDatas)
+            {
+                if (!string.IsNullOrEmpty(chartMetaData.FilePath))
+                    relativeFilePaths.Add(PathUtil.Normalize(chartMetaData.FilePath));
+            }
+
+            return relativeFilePaths;
+        }
+
+        private RuntimeChartPack AddAndSelectCopiedChartPack(RuntimeChartPack chartPack)
+        {
+            runtimeChartPacks.Add(chartPack);
+            if (!TrySaveCurrentChartPackOrder())
+                Debug.LogWarning($"保存新增谱包后的顺序文件失败：{PathUtil.GetName(chartPack.WorkspacePath)}");
+
+            ApplyChartPackSelection(runtimeChartPacks.Count - 1);
+            NotifyChartDataChanged();
+            return chartPack;
+        }
+
+        private static void RegenerateChartPackUids(ChartPackData chartPackData)
+        {
+            chartPackData.Uid = UidHelper.GenerateChartPackUid();
+            foreach (ChartMetaData chartMetaData in chartPackData.ChartMetaDatas)
+                chartMetaData.Uid = UidHelper.GenerateChartUid();
+        }
+
+        private static string CreateUniqueFolderPath(string desiredFolderPath)
+        {
+            string folderPath = desiredFolderPath;
+            for (int counter = 1; Directory.Exists(folderPath) || File.Exists(folderPath); counter++)
+                folderPath = $"{desiredFolderPath} ({counter})";
+            return folderPath;
+        }
+
+        private static void CleanupChartPackFolder(string folderPath)
+        {
+            if (!ChartPackWorkspaceStorage.TryDeleteChartPackFolder(folderPath, out string error))
+                Debug.LogWarning($"清理谱包目录失败：{error}");
+        }
+
+        /// <summary>
+        /// 创建一张新的玩家谱包及其首个谱面并选中，仅用于进入制谱器编辑
+        /// </summary>
+        /// <returns>创建成功时为新建的谱包，否则为 null</returns>
+        /// <remarks>先写盘并更新顺序文件，再更新内存数据和选中状态</remarks>
+        public RuntimeChartPack? CreateNewChartPack()
+        {
+            string randomName = CreateTimestampedRandomName();
+            string workspacePath = PathUtil.Combine(PlayerChartPacksRootPath, randomName);
+            string chartPackFilePath = PathUtil.Combine(workspacePath, ChartPackIOHelper.ChartPackFileName);
+
+            if (!Beat.TryCreateBeat(0, 0, 1, out Beat beat))
+                throw new InvalidOperationException("无法创建新谱包的初始拍子");
+
+            var bpmGroup = new List<BpmGroupItem>
+            {
+                new BpmGroupItem(128, beat)
+            };
+            var chartMetaDatas = new List<ChartMetaData>
+            {
+                CreateNewChartMetaData()
+            };
+            var chartPackData = new ChartPackData(
+                randomName,
+                uid: UidHelper.GenerateChartPackUid(),
+                bpmGroup: bpmGroup,
+                chartMetaDatas: chartMetaDatas
+            );
+            string chartFilePath = PathUtil.Combine(workspacePath, chartMetaDatas[0].FilePath);
+
+            if (!ChartPackWorkspaceStorage.TryWriteChartData(chartFilePath, new ChartData(), out string error) ||
+                !ChartPackWorkspaceStorage.TryWriteChartPackData(chartPackFilePath, chartPackData, out error))
+            {
+                Debug.LogError(error);
+                CleanupChartPackFolder(workspacePath);
+                return null;
+            }
+
+            if (!TrySaveChartPackOrderWithNewChartPack(randomName))
+            {
+                CleanupChartPackFolder(workspacePath);
+                return null;
+            }
+
+            var chartPack = new RuntimeChartPack(chartPackData, false, workspacePath, chartPackFilePath);
+            runtimeChartPacks.Add(chartPack);
+            ApplyChartPackSelection(runtimeChartPacks.Count - 1);
+            ChartData = new ChartData();
+            NotifyChartDataChanged();
+            return chartPack;
+        }
+
+        #endregion
+
+        #region 谱包顺序管理
+
+        /// <summary>
+        /// 判断一个谱包能否向上移动一位
+        /// </summary>
+        /// <param name="index">谱包下标</param>
+        /// <returns>能否移动；内置谱包或已在顶部时返回 false</returns>
+        public bool CanMoveUp(int index) => CanReorderChartPack(index, index - 1);
+
+        /// <summary>
+        /// 判断一个谱包能否向下移动一位
+        /// </summary>
+        /// <param name="index">谱包下标</param>
+        /// <returns>能否移动；内置谱包或已在底部时返回 false</returns>
+        public bool CanMoveDown(int index) => CanReorderChartPack(index, index + 1);
+
+        /// <summary>
+        /// 将一个玩家谱包向上移动一位
+        /// </summary>
+        /// <param name="index">谱包下标</param>
+        /// <returns>是否移动；无法移动或写入顺序文件失败时返回 false</returns>
+        /// <remarks>写入顺序文件成功后调整内存中的顺序；选中的谱包下标会跟随移动</remarks>
+        public bool MoveUp(int index) => ReorderChartPack(index, index - 1);
+
+        /// <summary>
+        /// 将一个玩家谱包向下移动一位
+        /// </summary>
+        /// <param name="index">谱包下标</param>
+        /// <returns>是否移动；无法移动或写入顺序文件失败时返回 false</returns>
+        /// <remarks>写入顺序文件成功后调整内存中的顺序；选中的谱包下标会跟随移动</remarks>
+        public bool MoveDown(int index) => ReorderChartPack(index, index + 1);
+
+        private bool TrySaveCurrentChartPackOrder() => TrySaveChartPackOrder(runtimeChartPacks);
+
+        private bool TrySaveChartPackOrder(IReadOnlyList<RuntimeChartPack> orderedChartPacks) =>
+            ChartPackIOHelper.TrySavePlayerChartPackOrderFile(
+                CollectPlayerChartPackFolderNames(orderedChartPacks));
+
+        private bool TrySaveChartPackOrderWithNewChartPack(string newChartPackFolderName) =>
+            ChartPackIOHelper.TrySavePlayerChartPackOrderFile(
+                CollectPlayerChartPackFolderNames(runtimeChartPacks, newChartPackFolderName));
+
+        private static List<string> CollectPlayerChartPackFolderNames(
+            IReadOnlyList<RuntimeChartPack> orderedChartPacks,
+            string? newChartPackFolderName = null
+        )
+        {
+            var chartPackFolderNames = new List<string>();
+            foreach (RuntimeChartPack chartPack in orderedChartPacks)
+            {
+                if (!chartPack.IsInternal)
+                    chartPackFolderNames.Add(PathUtil.GetName(chartPack.WorkspacePath));
+            }
+
+            if (!string.IsNullOrEmpty(newChartPackFolderName))
+                chartPackFolderNames.Add(newChartPackFolderName);
+
+            return chartPackFolderNames;
+        }
+
+        /// <summary>
+        /// 判断一个玩家谱包能否移动到目标位置
+        /// </summary>
+        /// <param name="fromIndex">谱包当前下标</param>
+        /// <param name="toIndex">目标下标</param>
+        /// <returns>能否移动；内置谱包或下标越界时返回 false</returns>
+        private bool CanReorderChartPack(int fromIndex, int toIndex)
+        {
+            if (fromIndex < 0 || fromIndex >= runtimeChartPacks.Count)
+                return false;
+
+            if (toIndex < 0 || toIndex >= runtimeChartPacks.Count)
+                return false;
+
+            return !runtimeChartPacks[fromIndex].IsInternal && !runtimeChartPacks[toIndex].IsInternal;
+        }
+
+        /// <summary>
+        /// 将一个玩家谱包移动到目标位置，并调整其他谱包的下标
+        /// </summary>
+        /// <param name="fromIndex">谱包当前下标</param>
+        /// <param name="toIndex">目标下标</param>
+        /// <returns>是否移动；写入顺序文件失败时返回 false</returns>
+        /// <remarks>先写入顺序文件，成功后再调整内存中的顺序；选中的谱包下标会跟随移动</remarks>
+        private bool ReorderChartPack(int fromIndex, int toIndex)
+        {
+            if (!CanReorderChartPack(fromIndex, toIndex))
+            {
+                Debug.LogWarning($"谱包无法移动到目标位置：{fromIndex} -> {toIndex}");
+                return false;
+            }
+
+            if (fromIndex == toIndex)
+                return true;
+
+            var reorderedChartPacks = new List<RuntimeChartPack>(runtimeChartPacks);
+            RuntimeChartPack chartPack = reorderedChartPacks[fromIndex];
+            reorderedChartPacks.RemoveAt(fromIndex);
+            reorderedChartPacks.Insert(toIndex, chartPack);
+            if (!TrySaveChartPackOrder(reorderedChartPacks))
+                return false;
+
+            runtimeChartPacks.Clear();
+            runtimeChartPacks.AddRange(reorderedChartPacks);
+
+            SelectedChartPackIndex = AdjustSelectedIndexAfterMove(SelectedChartPackIndex, fromIndex, toIndex);
+            NotifyChartDataChanged();
+            return true;
+        }
 
         #endregion
 
@@ -213,6 +663,33 @@ namespace CyanStars.Chart
         }
 
         /// <summary>
+        /// 根据用户设备的日期时间和随机 7 位 GUID 拼接字符串
+        /// </summary>
+        private static string CreateTimestampedRandomName()
+        {
+            // ReSharper disable once StringLiteralTypo
+            string timeStr = DateTime.Now.ToString("yyMMddHHmmss", CultureInfo.InvariantCulture);
+            string guidPart = Guid.NewGuid().ToString("N").Substring(0, 7);
+            return $"{timeStr}-{guidPart}";
+        }
+
+        private void AdjustChartPackSelectionAfterRemoved(int removedIndex)
+        {
+            int selectedIndex = SelectedChartPackIndex;
+            if (selectedIndex > removedIndex)
+            {
+                SelectedChartPackIndex = selectedIndex - 1;
+                return;
+            }
+            if (selectedIndex != removedIndex)
+                return;
+            if (runtimeChartPacks.Count == 0)
+                throw new InvalidOperationException("删除谱包后没有任何可用谱包");
+
+            ApplyChartPackSelection(Math.Min(removedIndex, runtimeChartPacks.Count - 1));
+        }
+
+        /// <summary>
         /// 加载当前选中的谱面
         /// </summary>
         public async Task LoadSelectedChartDataAsync()
@@ -235,6 +712,17 @@ namespace CyanStars.Chart
         }
 
         #endregion
+
+        private static int AdjustSelectedIndexAfterMove(int selectedIndex, int fromIndex, int toIndex)
+        {
+            if (selectedIndex == fromIndex)
+                return toIndex;
+            if (fromIndex < selectedIndex && selectedIndex <= toIndex)
+                return selectedIndex - 1;
+            if (toIndex <= selectedIndex && selectedIndex < fromIndex)
+                return selectedIndex + 1;
+            return selectedIndex;
+        }
 
         private void NotifyChartDataChanged()
         {
