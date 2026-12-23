@@ -1,7 +1,5 @@
 #nullable enable
 
-using System.Collections.Generic;
-
 namespace CyanStars.Chart
 {
     /// <summary>
@@ -25,12 +23,19 @@ namespace CyanStars.Chart
         /// <remarks>谱包索引文件所在的目录，基于此路径读取其中的谱面和资源文件</remarks>
         public readonly string WorkspacePath;
 
+        /// <summary>
+        /// 谱包索引文件的路径
+        /// </summary>
+        /// <remarks>玩家谱包为绝对路径；内置谱包为 Unity Assets 目录下的相对路径</remarks>
+        public readonly string SourcePath;
 
-        public RuntimeChartPack(ChartPackData chartPackData, bool isInternal, string workspacePath)
+
+        public RuntimeChartPack(ChartPackData chartPackData, bool isInternal, string workspacePath, string sourcePath)
         {
             ChartPackData = chartPackData;
             IsInternal = isInternal;
             WorkspacePath = workspacePath;
+            SourcePath = sourcePath;
         }
     }
 }

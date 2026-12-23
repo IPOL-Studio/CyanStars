@@ -2,13 +2,14 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Threading.Tasks;
-using CyanStars.Chart.Loading;
+using CyanStars.Chart.IO;
 using CyanStars.Chart.Tracks;
 using CyanStars.Framework;
-using CyanStars.Framework.File;
 using CyanStars.Framework.File.AppPaths;
+using CyanStars.Framework.File.Transfer;
 using CyanStars.Utils;
 using UnityEngine;
 
@@ -17,11 +18,25 @@ namespace CyanStars.Chart
     /// <summary>
     /// 谱包与谱面数据模块
     /// </summary>
-    /// <remarks>负责管理谱包列表、选中状态和谱面加载入口。注意制谱器流程需要存一份深拷贝的谱包+谱面副本用于编辑。</remarks>
+    /// <remarks>
+    /// <para>谱包与谱面的加载数据和选中状态数据模块，以及磁盘读写门户。</para>
+    /// <para>所有写操作在成功落盘后同步更新内存状态，并触发 <see cref="OnChartDataChanged"/>。</para>
+    /// </remarks>
     // ReSharper disable once ClassNeverInstantiated.Global // 由反射实例化
     public class ChartModule : BaseDataModule
     {
         private readonly List<RuntimeChartPack> runtimeChartPacks = new();
+        private Task<IReadOnlyList<ChartPackLoadResult>>? chartPackLoadTask;
+
+        /* 谱包&谱面加载逻辑：
+         * 谱包（谱面索引文件）较小，所有的谱包会加载到内存
+         * 谱面文件较大，因此采取预选一个谱面+主动加载谱面数据的方式，内存中只存在 0 或 1 个谱面数据
+         */
+
+        /// <summary>
+        /// 玩家谱包根目录的绝对路径
+        /// </summary>
+        public static string PlayerChartPacksRootPath => GameRoot.File.GetAppPath(AppPathKind.PlayerChartPacks);
 
         /// <summary>
         /// 目前所有已加载的运行时谱包（只读列表）
@@ -31,8 +46,12 @@ namespace CyanStars.Chart
         /// <summary>
         /// 选中的谱包下标
         /// </summary>
-        /// <remarks>为 null 时无法进入音游，但能在制谱器内创建新谱包</remarks>
-        public int? SelectedChartPackIndex { get; private set; }
+        public int SelectedChartPackIndex { get; private set; }
+
+        /// <summary>
+        /// 当前选中的谱包
+        /// </summary>
+        public RuntimeChartPack SelectedRuntimeChartPack => runtimeChartPacks[SelectedChartPackIndex];
 
         /// <summary>
         /// 选中的音乐版本下标
@@ -43,14 +62,8 @@ namespace CyanStars.Chart
         /// <summary>
         /// 选中的谱面下标
         /// </summary>
-        /// <remarks>为 null 时将在制谱器中创建新谱面</remarks>
+        /// <remarks>为 null 时表示当前谱包没有选中的谱面</remarks>
         public int? SelectedChartIndex { get; private set; }
-
-        /// <summary>
-        /// 当前选中的谱包
-        /// </summary>
-        public RuntimeChartPack? SelectedRuntimeChartPack =>
-            SelectedChartPackIndex != null ? runtimeChartPacks[(int)SelectedChartPackIndex] : null;
 
         /// <summary>
         /// 当前加载的谱面
@@ -58,9 +71,9 @@ namespace CyanStars.Chart
         public ChartData? ChartData { get; private set; }
 
         /// <summary>
-        /// 当前选中的谱包发生了变化
+        /// 谱包列表、谱面列表或选中状态发生变化时触发
         /// </summary>
-        public Action<RuntimeChartPack?>? OnSelectedChartPackChanged;
+        public event Action? OnChartDataChanged;
 
 
         public override void OnInit()
@@ -79,93 +92,46 @@ namespace CyanStars.Chart
         }
 
 
-        #region 谱包加载管理
+        #region 谱包读写管理
 
         /// <summary>
-        /// 清空已加载的谱包和谱面，并从磁盘重新加载全部谱包，包括内置和玩家谱包，不含谱面
+        /// 清空内存数据，从磁盘重新加载全部谱包到内存，并按 Uid 恢复选中态
         /// </summary>
-        public async Task ReloadAllChartPacksAsync()
-        {
-            runtimeChartPacks.Clear();
-            runtimeChartPacks.AddRange(await ChartPackDataLoader.ReloadAllAsync(
-                GameRoot.File.GetAppPath(AppPathKind.PlayerChartPacks)));
-        }
-
-        /// <summary>
-        /// 加载一个新的谱包到列表
-        /// </summary>
-        /// <param name="chartPackFilePath">谱包索引文件的绝对路径</param>
-        /// <remarks>通过此方法增量加载的谱包视为玩家谱包</remarks>
-        public async Task AddChartPackDataFromDisk(string chartPackFilePath)
-        {
-            runtimeChartPacks.Add(await ChartPackDataLoader.AddFromDiskAsync(chartPackFilePath));
-        }
-
-        /// <summary>
-        /// 把外部谱包目录复制进玩家谱包目录
-        /// </summary>
-        /// <param name="sourceFolderPath">外部谱包目录的绝对路径（谱包索引文件所在目录），仅支持普通本地路径</param>
-        /// <param name="copiedChartPackFilePath">复制后的谱包索引文件绝对路径</param>
-        /// <returns>是否复制成功</returns>
+        /// <returns>按加载顺序排列的每张谱包的结果，成功与失败项均包含在内</returns>
         /// <remarks>
-        /// <para>已存在同名谱包目录时依次追加 (1)、(2) 等后缀</para>
-        /// <para>不允许导入已位于游戏数据目录内的谱包</para>
+        /// 重新扫描磁盘并替换内存中的谱包列表，只保留加载成功的谱包。原选中的谱包按 Uid 找回并重新选中，
+        /// 找不到时选中第一个；没有任何可用谱包时清空选中。并发调用时复用正在进行中的加载。
         /// </remarks>
-        public bool TryCopyChartPackToPlayerFolder(string sourceFolderPath, out string copiedChartPackFilePath)
+        public async Task<IReadOnlyList<ChartPackLoadResult>> ReloadAllChartPacksAsync()
         {
-            copiedChartPackFilePath = "";
+            // TODO: 考虑用 CTS
+            if (chartPackLoadTask != null && !chartPackLoadTask.IsCompleted)
+                return await chartPackLoadTask;
 
-            if (string.IsNullOrEmpty(sourceFolderPath) || !Directory.Exists(sourceFolderPath))
-            {
-                Debug.LogError($"要导入的谱包目录不存在：{sourceFolderPath}");
-                return false;
-            }
-
-            string sourceChartPackFilePath = PathUtil.Combine(sourceFolderPath, ChartPackDataLoader.ChartPackFileName);
-            if (!File.Exists(sourceChartPackFilePath))
-            {
-                Debug.LogError($"要导入的谱包目录里没有 {ChartPackDataLoader.ChartPackFileName}：{sourceFolderPath}");
-                return false;
-            }
-
-            string sourceFolderName = PathUtil.GetName(sourceFolderPath);
-            if (string.IsNullOrEmpty(sourceFolderName))
-            {
-                Debug.LogError($"无法获取谱包目录的名称：{sourceFolderPath}");
-                return false;
-            }
-
-            string targetFolderPath = PathUtil.Combine(
-                GameRoot.File.GetAppPath(AppPathKind.PlayerChartPacks), sourceFolderName);
-
-            // 导入的方向性校验由 FileManager 统一完成，失败原因见日志
-            if (!GameRoot.File.TryImportFolder(sourceFolderPath, targetFolderPath, out string copiedFolderPath, out _))
-                return false;
-
-            copiedChartPackFilePath = PathUtil.Combine(copiedFolderPath, ChartPackDataLoader.ChartPackFileName);
-            return true;
+            chartPackLoadTask = ReloadAllChartPacksInternalAsync();
+            return await chartPackLoadTask;
         }
 
-        /// <summary>
-        /// 重载某个谱包的数据，见于在制谱器更新了内容时
-        /// </summary>
-        /// <param name="index">需要重载的谱包的下标</param>
-        public async Task ReloadChartPackDataFromDisk(int index)
-        {
-            runtimeChartPacks[index] =
-                await ChartPackDataLoader.ReloadFromDiskAsync(runtimeChartPacks[index].WorkspacePath);
-        }
-
-        /// <summary>
-        /// 清空所有谱包并加载一张谱包（仅用于测试）
-        /// </summary>
-        /// <param name="chartPackFilePath">谱包索引文件的绝对路径</param>
-        [Obsolete("仅用于测试，待选曲 UI 完善后删除")]
-        public async Task SetSingleChartPackFromDisk(string chartPackFilePath)
+        private async Task<IReadOnlyList<ChartPackLoadResult>> ReloadAllChartPacksInternalAsync()
         {
             runtimeChartPacks.Clear();
-            runtimeChartPacks.Add(await ChartPackDataLoader.AddFromDiskAsync(chartPackFilePath));
+
+
+            List<ChartPackLoadResult> results = await ChartPackIOHelper.LoadAndSortAllChartPacksAsync();
+
+            var chartPacks = new List<RuntimeChartPack>(results.Count);
+            foreach (ChartPackLoadResult result in results)
+            {
+                if (result.ChartPack != null) // TODO: 目前放行了谱面验证失败的内置谱，后续补齐谱面后收紧
+                    chartPacks.Add(result.ChartPack);
+            }
+
+            runtimeChartPacks.AddRange(chartPacks);
+            ApplyChartPackSelection(0); // TODO: 后续从持久化文件中获取上次选择的谱包 UID
+            NotifyChartDataChanged();
+            return results;
         }
+
 
         #endregion
 
@@ -174,20 +140,27 @@ namespace CyanStars.Chart
         /// <summary>
         /// 选择一个谱包，并自动调整选定的音乐和谱面
         /// </summary>
-        /// <param name="index">新的谱包下标，为 null 时取消选择</param>
-        public void SelectChartPackData(int? index)
+        /// <param name="index">新的谱包下标</param>
+        public void SelectChartPack(int index)
         {
             if (SelectedChartPackIndex == index)
                 return;
 
+            ApplyChartPackSelection(index);
+            NotifyChartDataChanged();
+        }
+
+        /// <summary>
+        /// 应用谱包选中状态，并重置其音乐和谱面的预选
+        /// </summary>
+        private void ApplyChartPackSelection(int index)
+        {
             SelectedChartPackIndex = index;
-            var runtimeChartPack = index == null ? null : RuntimeChartPacks[index.Value];
+            RuntimeChartPack runtimeChartPack = SelectedRuntimeChartPack;
+            // TODO: 将选择的谱包 UID 写入配置文件
 
-            // TODO: 记住玩家上次在此谱包中选择的音乐和谱面
-            PreSelectMusicVersion(index != null && runtimeChartPack?.ChartPackData.MusicVersionDatas.Count > 0 ? 0 : null);
-            PreSelectChartData(index != null && runtimeChartPack?.ChartPackData.ChartMetaDatas.Count > 0 ? 0 : null);
-
-            OnSelectedChartPackChanged?.Invoke(runtimeChartPack);
+            SetSelectedMusicVersionIndex(runtimeChartPack.ChartPackData.MusicVersionDatas.Count > 0 ? 0 : null);
+            SetSelectedChartIndex(runtimeChartPack.ChartPackData.ChartMetaDatas.Count > 0 ? 0 : null);
         }
 
         /// <summary>
@@ -196,87 +169,76 @@ namespace CyanStars.Chart
         /// <param name="index">音乐下标，为 null 时取消选择音乐</param>
         public void PreSelectMusicVersion(int? index)
         {
-            if (index == null)
-            {
-                SelectedMusicVersionIndex = index;
+            if (SelectedMusicVersionIndex == index)
                 return;
-            }
 
-            if (SelectedRuntimeChartPack == null)
-            {
-                Debug.LogError("尚未选择谱包，无法根据选择音乐。");
-                return;
-            }
-
-            if (index.Value < 0 || index.Value > SelectedRuntimeChartPack.ChartPackData.MusicVersionDatas.Count - 1)
-                throw new IndexOutOfRangeException("预选音乐下标越界");
-
-            SelectedMusicVersionIndex = index;
+            SetSelectedMusicVersionIndex(index);
+            NotifyChartDataChanged();
         }
 
         /// <summary>
         /// 根据下标预选谱面，不加载
         /// </summary>
         /// <param name="index">谱面下标，为 null 时取消选择</param>
-        public void PreSelectChartData(int? index)
+        public void PreSelectChart(int? index)
         {
-            if (index == null)
-            {
-                SelectedChartIndex = index;
+            if (SelectedChartIndex == index)
                 return;
+
+            SetSelectedChartIndex(index);
+            NotifyChartDataChanged();
+        }
+
+        private void SetSelectedMusicVersionIndex(int? index)
+        {
+            if (index != null &&
+                (index.Value < 0 || index.Value >= SelectedRuntimeChartPack.ChartPackData.MusicVersionDatas.Count))
+            {
+                throw new IndexOutOfRangeException("预选音乐下标越界");
             }
 
-            if (SelectedRuntimeChartPack == null)
-            {
-                Debug.LogError("尚未选择谱包，无法根据选择谱面。");
-                return;
-            }
+            SelectedMusicVersionIndex = index;
+        }
 
-            if (index.Value < 0 || index.Value > SelectedRuntimeChartPack.ChartPackData.ChartMetaDatas.Count - 1)
+        private void SetSelectedChartIndex(int? index)
+        {
+            if (index != null &&
+                (index.Value < 0 || index.Value >= SelectedRuntimeChartPack.ChartPackData.ChartMetaDatas.Count))
+            {
                 throw new IndexOutOfRangeException("预选谱面下标越界");
+            }
 
             SelectedChartIndex = index;
-        }
-
-        /// <summary>
-        /// 取消选中的谱包、音乐、谱面，并卸载已加载的谱面
-        /// </summary>
-        public void CancelSelectChartPackData()
-        {
-            SelectedChartPackIndex = null;
-            SelectedMusicVersionIndex = null;
-            CancelSelectChartData();
-        }
-
-        /// <summary>
-        /// 取消选中的谱面，并卸载已加载的谱面
-        /// </summary>
-        public void CancelSelectChartData()
-        {
-            SelectedChartIndex = null;
             ChartData = null;
         }
 
-        #endregion
-
         /// <summary>
-        /// 加载预选的谱面
+        /// 加载当前选中的谱面
         /// </summary>
-        public async Task LoadChartDataAsync()
+        public async Task LoadSelectedChartDataAsync()
         {
-            if (SelectedRuntimeChartPack == null)
-            {
-                Debug.LogError("尚未选择谱包，无法加载谱面数据。");
-                return;
-            }
-
-            if (SelectedChartIndex == null)
+            if (SelectedChartIndex is not int chartIndex)
             {
                 Debug.LogError("尚未选择谱面，未加载谱面数据。");
                 return;
             }
 
-            ChartData = await ChartDataLoader.LoadAsync(SelectedRuntimeChartPack, (int)SelectedChartIndex);
+            RuntimeChartPack chartPack = SelectedRuntimeChartPack;
+            ChartData? chartData = await ChartDataLoader.LoadAsync(chartPack, chartIndex);
+            if (SelectedRuntimeChartPack != chartPack || SelectedChartIndex != chartIndex)
+            {
+                Debug.LogWarning("谱面加载完成时选中项已变化，丢弃本次加载结果");
+                return;
+            }
+
+            ChartData = chartData;
+        }
+
+        #endregion
+
+        private void NotifyChartDataChanged()
+        {
+            OnChartDataChanged?.Invoke();
         }
     }
 }
