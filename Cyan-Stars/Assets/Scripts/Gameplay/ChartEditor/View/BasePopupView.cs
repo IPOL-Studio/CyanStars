@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using CyanStars.Framework;
 using CyanStars.Gameplay.ChartEditor.Command;
 using CyanStars.Gameplay.ChartEditor.ViewModel;
+using CyanStars.Graphics;
 using R3;
 using UnityEngine;
 using UnityEngine.UI;
@@ -34,6 +35,7 @@ namespace CyanStars.Gameplay.ChartEditor.View
         {
             canvas = GetComponent<Canvas>();
             TryGetComponent<ChartEditorPopupEffectController>(out effectController);
+            PopupVisibility.GetOrAdd(gameObject);
         }
 
         protected virtual void OnDestroy()

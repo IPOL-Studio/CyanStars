@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace CyanStars.Framework.UI
 {
@@ -24,6 +25,11 @@ namespace CyanStars.Framework.UI
         /// </summary>
         [Header("UI组列表")]
         public List<UIGroup> UIGroups;
+
+        /// <summary>
+        /// 位于所有相机与相机 UI 之上、用于承载 Screen Space Overlay 弹窗的根画布。
+        /// </summary>
+        public Canvas PopupOverlayCanvas { get; private set; }
 
         /// <summary>
         /// UI组名->UI组
@@ -54,6 +60,43 @@ namespace CyanStars.Framework.UI
 
                 group.Depth = i * UIGroupDepthStep;
             }
+
+            PopupOverlayCanvas = CreatePopupOverlayCanvas();
+        }
+
+        private Canvas CreatePopupOverlayCanvas()
+        {
+            if (UIGroups.Count == 0)
+                throw new Exception("UI管理器未配置 UI 组，无法创建弹窗覆盖层");
+
+            CanvasScaler sourceScaler = UIGroups[0].UIRoot.GetComponent<CanvasScaler>()
+                ?? throw new Exception("UI组根节点缺少 CanvasScaler，无法创建弹窗覆盖层");
+
+            var overlayObject = new GameObject(
+                "PopupOverlayCanvas",
+                typeof(Canvas),
+                typeof(CanvasScaler),
+                typeof(GraphicRaycaster)
+            );
+            overlayObject.layer = UIGroups[0].UIRoot.gameObject.layer;
+            overlayObject.transform.SetParent(transform, false);
+
+            Canvas overlayCanvas = overlayObject.GetComponent<Canvas>();
+            overlayCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            overlayCanvas.sortingOrder = short.MaxValue;
+
+            CanvasScaler scaler = overlayObject.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = sourceScaler.uiScaleMode;
+            scaler.referencePixelsPerUnit = sourceScaler.referencePixelsPerUnit;
+            scaler.scaleFactor = sourceScaler.scaleFactor;
+            scaler.referenceResolution = sourceScaler.referenceResolution;
+            scaler.screenMatchMode = sourceScaler.screenMatchMode;
+            scaler.matchWidthOrHeight = sourceScaler.matchWidthOrHeight;
+            scaler.fallbackScreenDPI = sourceScaler.fallbackScreenDPI;
+            scaler.defaultSpriteDPI = sourceScaler.defaultSpriteDPI;
+            scaler.dynamicPixelsPerUnit = sourceScaler.dynamicPixelsPerUnit;
+
+            return overlayCanvas;
         }
 
         public override void OnUpdate(float deltaTime)

@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using CyanStars.Graphics;
 using R3;
 using TMPro;
 using UnityEngine;
@@ -37,6 +38,7 @@ namespace CyanStars.Gameplay.ChartEditor.View
         {
             instance = this;
             canvas.enabled = false;
+            PopupVisibility.GetOrAdd(gameObject);
             closeCanvasButton
                 .OnClickAsObservable()
                 .Subscribe(_ => Close())
