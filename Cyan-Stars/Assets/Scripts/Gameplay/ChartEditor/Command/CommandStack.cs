@@ -65,14 +65,12 @@ namespace CyanStars.Gameplay.ChartEditor.Command
         /// <summary>
         /// 每次进入制谱器会话时初始化
         /// </summary>
-        /// <param name="initialHasUnsavedChanges">会话初始是否存在未保存数据（新建谱面为 true，加载已有谱面为 false）</param>
-        public void Init(bool initialHasUnsavedChanges)
+        public void Init()
         {
             CommandHistory.Clear();
             currentCommandIndex = -1;
             savedDataEntry = null;
             lastAffectsEntry = null;
-            forcedDirty = initialHasUnsavedChanges;
             UpdateUnsavedState();
             UpdateUndoRedoState();
         }

@@ -1,14 +1,8 @@
 #nullable enable
 
-using System;
-using System.Collections.Generic;
 using CyanStars.Chart;
-using CyanStars.Framework;
-using CyanStars.Framework.File;
-using CyanStars.Framework.File.AppPaths;
 using CyanStars.Gameplay.ChartEditor.Command;
 using CyanStars.Gameplay.ChartEditor.Management;
-using CyanStars.Utils;
 using UnityEngine;
 
 namespace CyanStars.Gameplay.ChartEditor
@@ -49,86 +43,28 @@ namespace CyanStars.Gameplay.ChartEditor
         }
 
 
-        public void InitSceneRoot()
+        /// <summary>
+        /// 用进入制谱器前准备好的谱包和谱面初始化场景
+        /// </summary>
+        /// <param name="chartPack">要编辑的谱包</param>
+        /// <param name="chartMetadataIndex">要编辑的谱面在谱包元数据中的下标</param>
+        /// <param name="chartData">要编辑的谱面数据</param>
+        public void InitSceneRoot(
+            RuntimeChartPack chartPack,
+            int chartMetadataIndex,
+            ChartData chartData
+        )
         {
-            var chartModule = GameRoot.GetDataModule<ChartModule>();
-
-            string workspacePath;
-            int chartMetadataIndex;
-            ChartPackData chartPackData;
-            ChartData chartData;
-
-            // 是否为新建谱面
-            bool isNewChart = false;
-
-            if (chartModule.SelectedRuntimeChartPack is null)
-            {
-                // 创建新谱包和谱面
-                string randomName = CreateRandomName();
-
-                workspacePath = PathUtil.Combine(
-                    GameRoot.File.GetAppPath(AppPathKind.PlayerChartPacks), randomName);
-
-                chartData = new ChartData();
-
-                ChartMetaData chartMetaData = new ChartMetaData($"Charts/{randomName}.json");
-                List<BpmGroupItem> bpmGroup = new List<BpmGroupItem>();
-                _ = Beat.TryCreateBeat(0, 0, 1, out Beat beat);
-                bpmGroup.Add(new BpmGroupItem(128, beat));
-                chartPackData = new ChartPackData(randomName, bpmGroup: bpmGroup, chartMetaDatas: new List<ChartMetaData> { chartMetaData });
-
-                chartMetadataIndex = 0;
-                isNewChart = true;
-            }
-            else if (chartModule.ChartData is null)
-            {
-                // 打开谱包，但创建新谱面
-                string randomName = CreateRandomName();
-
-                workspacePath = chartModule.SelectedRuntimeChartPack.WorkspacePath;
-
-                chartData = new ChartData();
-
-                ChartMetaData chartMetaData = new ChartMetaData($"Charts/{randomName}.json");
-                chartPackData = chartModule.SelectedRuntimeChartPack.ChartPackData;
-                chartPackData.ChartMetaDatas.Add(chartMetaData);
-
-                chartMetadataIndex = chartPackData.ChartMetaDatas.Count - 1;
-                isNewChart = true;
-            }
-            else
-            {
-                // 打开谱包和谱面
-                if (chartModule.SelectedChartIndex == null)
-                    throw new Exception("加载了谱面，但没有正确指定元数据下标");
-
-                workspacePath = chartModule.SelectedRuntimeChartPack.WorkspacePath;
-                chartData = chartModule.ChartData;
-                chartPackData = chartModule.SelectedRuntimeChartPack.ChartPackData;
-                chartMetadataIndex = (int)chartModule.SelectedChartIndex;
-            }
-
             mvvmBindManager.StartBind(
-                workspacePath,
+                chartPack.WorkspacePath,
                 chartMetadataIndex,
-                chartPackData,
+                chartPack.ChartPackData,
                 chartData,
-                isNewChart,
                 musicManager,
                 noteAudioManager,
                 shortcutManager,
                 playerPrefsManager
             );
-        }
-
-        /// <summary>
-        /// 根据用户设备的日期时间和随机 7 位 GUID 拼接字符串
-        /// </summary>
-        private static string CreateRandomName()
-        {
-            string timeStr = DateTime.Now.ToString("yyMMddHHmmss");
-            string guidPart = Guid.NewGuid().ToString("N").Substring(0, 7);
-            return $"{timeStr}-{guidPart}";
         }
     }
 }
