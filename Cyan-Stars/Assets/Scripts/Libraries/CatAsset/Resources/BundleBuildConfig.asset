@@ -609,17 +609,6 @@ MonoBehaviour:
     Assets:
     - Name: Assets/BundleRes/Prefabs/MapSelectionUI/Star.prefab
       Length: 17648
-  - DirectoryName: BundleRes/Prefabs/MapSelectionUI
-    BundleName: Temp_ChartButton_prefab.bundle
-    BundleIdentifyName: BundleRes/Prefabs/MapSelectionUI/Temp_ChartButton_prefab.bundle
-    Group: Base
-    IsRaw: 0
-    AssetsLength: 15321
-    CompressOption: 2
-    EncryptOption: 1
-    Assets:
-    - Name: Assets/BundleRes/Prefabs/MapSelectionUI/Temp_ChartButton.prefab
-      Length: 15321
   - DirectoryName: BundleRes/Prefabs/MusicGameUI
     BundleName: MusicGame3DUIPanel_prefab.bundle
     BundleIdentifyName: BundleRes/Prefabs/MusicGameUI/MusicGame3DUIPanel_prefab.bundle
