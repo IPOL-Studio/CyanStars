@@ -1,4 +1,4 @@
-﻿#nullable enable
+#nullable enable
 
 using NUnit.Framework;
 using UnityEngine;
@@ -9,11 +9,11 @@ namespace CyanStars.Test.EditMode
 {
     public class RadioButtonItemTests
     {
-        private GameObject rootGo;
-        private RadioButtonGroup group;
-        private RadioButtonItem btn1;
-        private RadioButtonItem btn2;
-        private RadioButtonItem btn3;
+        private GameObject rootGo = null!;
+        private RadioButtonGroup group = null!;
+        private RadioButtonItem btn1 = null!;
+        private RadioButtonItem btn2 = null!;
+        private RadioButtonItem btn3 = null!;
 
         [SetUp]
         public void Setup()
@@ -63,31 +63,48 @@ namespace CyanStars.Test.EditMode
         }
 
         [Test]
-        public void AllowSwitchOff_True_CanUncheck()
+        public void SwitchOffMode_PlayerAndScript_CanUncheck()
         {
-            group.AllowSwitchOff = true;
+            group.SwitchOffMode = RadioButtonSwitchOffMode.PlayerAndScript;
             btn1.IsChecked = true;
 
             // 玩家点击取消选中
             btn1.OnPointerClick(new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left });
 
-            Assert.IsFalse(btn1.IsChecked, "AllowSwitchOff=true时，玩家应该可以取消选中");
-            Assert.IsNull(group.SelectedItem, "取消选中后，Group的SelectedItem应该为null");
+            Assert.IsFalse(btn1.IsChecked, "PlayerAndScript 模式下玩家应该可以取消选中");
+            Assert.IsNull(group.SelectedItem, "取消选中后，Group 的 SelectedItem 应该为 null");
         }
 
         [Test]
-        public void AllowSwitchOff_False_CannotUncheck()
+        public void SwitchOffMode_ScriptOnly_OnlyScriptCanUncheck()
         {
-            group.AllowSwitchOff = false;
+            group.SwitchOffMode = RadioButtonSwitchOffMode.ScriptOnly;
+            btn1.IsChecked = true;
+
+            // 玩家点击不能取消选中
+            btn1.OnPointerClick(new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left });
+            Assert.IsTrue(btn1.IsChecked, "ScriptOnly 模式下玩家不应该能取消选中");
+            Assert.AreEqual(btn1, group.SelectedItem);
+
+            // 脚本可以取消选中
+            btn1.IsChecked = false;
+            Assert.IsFalse(btn1.IsChecked, "ScriptOnly 模式下脚本应该可以取消选中");
+            Assert.IsNull(group.SelectedItem, "取消选中后，Group 的 SelectedItem 应该为 null");
+        }
+
+        [Test]
+        public void SwitchOffMode_Never_CannotUncheck()
+        {
+            group.SwitchOffMode = RadioButtonSwitchOffMode.Never;
             btn1.IsChecked = true;
 
             // 尝试通过代码取消选中
             btn1.IsChecked = false;
-            Assert.IsTrue(btn1.IsChecked, "AllowSwitchOff=false时，代码不应该能取消选中唯一选中的按钮");
+            Assert.IsTrue(btn1.IsChecked, "Never 模式下脚本不应该能取消选中唯一选中的按钮");
 
             // 尝试通过玩家点击取消选中
             btn1.OnPointerClick(new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left });
-            Assert.IsTrue(btn1.IsChecked, "AllowSwitchOff=false时，玩家不应该能取消选中唯一选中的按钮");
+            Assert.IsTrue(btn1.IsChecked, "Never 模式下玩家不应该能取消选中唯一选中的按钮");
         }
 
         // [Test]
@@ -115,7 +132,7 @@ namespace CyanStars.Test.EditMode
 
             // 禁用btn1
             btn1.gameObject.SetActive(false);
-            Assert.AreEqual(btn3, group.SelectedItem, "禁用了被选中的按钮后，由于 AllowSwitchOff 默认为 false，Group 应选中下一个可用的按钮");
+            Assert.AreEqual(btn3, group.SelectedItem, "禁用了被选中的按钮后，由于 SwitchOffMode 默认为 Never，Group 应选中下一个可用的按钮");
         }
     }
 }
