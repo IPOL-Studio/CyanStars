@@ -116,10 +116,25 @@ namespace CyanStars.Gameplay.MusicGame
 
             foreach (var star in this.stars)
             {
+                star.gameObject.SetActive(false);
                 Destroy(star.gameObject);
             }
 
             stars = null;
+        }
+
+        /// <summary>
+        /// 重置星星与 Staff 分组状态
+        /// </summary>
+        public void ResetState()
+        {
+            DestroyAllStars();
+            canShowStaffStars.Clear();
+            staffShowingStars.Clear();
+            staffLabelCountInGroupDict.Clear();
+            groupCount = 0;
+            currentShowingGroupId = 0;
+            baseRatio = 1f;
         }
 
         /// <summary>

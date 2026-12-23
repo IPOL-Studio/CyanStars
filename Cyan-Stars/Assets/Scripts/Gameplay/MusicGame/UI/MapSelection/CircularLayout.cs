@@ -59,6 +59,8 @@ namespace CyanStars.Gameplay.MusicGame
         private float lastMoveTIme = Mathf.Infinity;
         private float lastScrollTime = -Mathf.Infinity;
 
+        private Coroutine? moveCoroutine;
+
 
         void Awake()
         {
@@ -132,12 +134,18 @@ namespace CyanStars.Gameplay.MusicGame
         }
 
         /// <summary>
-        /// 重置
+        /// 重置列表项与滚动状态
         /// </summary>
         public void ResetItems()
         {
             curFirstItemAngle = OffsetAngle;
             Items.Clear();
+            isDragging = false;
+            anchored = true;
+            lastMoveTIme = Mathf.Infinity;
+            lastScrollTime = -Mathf.Infinity;
+            StopMoveCoroutine();
+            scrollRect.StopMovement();
             scrollRect.content.anchoredPosition = new Vector2(0, 0);
         }
 
@@ -168,6 +176,8 @@ namespace CyanStars.Gameplay.MusicGame
         /// </summary>
         public void MoveToItemAt(int targetItemIndex)
         {
+            StopMoveCoroutine();
+
             float targetPositionY = Items.Count <= 1
                 ? (scrollRect.content.sizeDelta.y - GetComponent<RectTransform>().sizeDelta.y)
                 : (scrollRect.content.sizeDelta.y - GetComponent<RectTransform>().sizeDelta.y) *
@@ -182,7 +192,7 @@ namespace CyanStars.Gameplay.MusicGame
 
             Vector2 targetPosition = new Vector2(0, targetPositionY);
 
-            StartCoroutine(MoveTo(targetPosition));
+            moveCoroutine = StartCoroutine(MoveTo(targetPosition));
         }
 
         IEnumerator MoveTo(Vector2 targetPosition)
@@ -197,6 +207,16 @@ namespace CyanStars.Gameplay.MusicGame
             }
 
             scrollRect.content.anchoredPosition = targetPosition;
+            moveCoroutine = null;
+        }
+
+        private void StopMoveCoroutine()
+        {
+            if (moveCoroutine == null)
+                return;
+
+            StopCoroutine(moveCoroutine);
+            moveCoroutine = null;
         }
 
         public void OnBeginDrag(PointerEventData pointEventData)

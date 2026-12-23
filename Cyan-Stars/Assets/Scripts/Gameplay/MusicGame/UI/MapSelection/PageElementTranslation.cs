@@ -35,5 +35,12 @@ namespace CyanStars.Gameplay.MusicGame
             rectTransform.anchoredPosition = defaultPos;
             runningTween = rectTransform.DOAnchorPos(defaultPos + RelativeExitTargetPos, args.FadeTime).SetEase(args.AnimationEase);
         }
+
+        public void ResetState()
+        {
+            runningTween?.Kill(false);
+            runningTween = null;
+            rectTransform.anchoredPosition = defaultPos;
+        }
     }
 }
