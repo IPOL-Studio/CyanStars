@@ -585,6 +585,298 @@ namespace CyanStars.Chart
 
         #endregion
 
+        #region 谱面管理
+
+        /// <summary>
+        /// 判断指定谱包中的一个谱面能否修改，包括复制、删除、排序和进入制谱器
+        /// </summary>
+        /// <param name="chartPackIndex">谱包下标</param>
+        /// <param name="chartIndex">谱面下标</param>
+        /// <returns>玩家谱包且谱面下标有效时返回 true</returns>
+        public bool CanModifyChart(int chartPackIndex, int chartIndex) =>
+            IsChartPackEditable(chartPackIndex) &&
+            chartIndex >= 0 &&
+            chartIndex < runtimeChartPacks[chartPackIndex].ChartPackData.ChartMetaDatas.Count;
+
+        /// <summary>
+        /// 判断指定谱包中的一个谱面能否向上移动一位
+        /// </summary>
+        /// <param name="chartPackIndex">谱包下标</param>
+        /// <param name="chartIndex">谱面下标</param>
+        /// <returns>能否移动；下标越界、已在顶部或内置谱包时返回 false</returns>
+        public bool CanMoveUpChart(int chartPackIndex, int chartIndex) =>
+            CanModifyChart(chartPackIndex, chartIndex) && chartIndex > 0;
+
+        /// <summary>
+        /// 判断指定谱包中的一个谱面能否向下移动一位
+        /// </summary>
+        /// <param name="chartPackIndex">谱包下标</param>
+        /// <param name="chartIndex">谱面下标</param>
+        /// <returns>能否移动；下标越界、已在底部或内置谱包时返回 false</returns>
+        public bool CanMoveDownChart(int chartPackIndex, int chartIndex) =>
+            CanModifyChart(chartPackIndex, chartIndex) &&
+            chartIndex < runtimeChartPacks[chartPackIndex].ChartPackData.ChartMetaDatas.Count - 1;
+
+        /// <summary>
+        /// 判断指定谱包能否创建新谱面
+        /// </summary>
+        /// <param name="chartPackIndex">谱包下标</param>
+        /// <returns>玩家谱包返回 true，内置谱包或下标越界返回 false</returns>
+        public bool CanCreateChart(int chartPackIndex) => IsChartPackEditable(chartPackIndex);
+
+        /// <summary>
+        /// 复制指定谱包中的一个谱面并选中副本
+        /// </summary>
+        /// <param name="chartPackIndex">谱包下标</param>
+        /// <param name="chartIndex">要复制的谱面下标</param>
+        /// <returns>是否复制成功</returns>
+        /// <remarks>复制谱面文件后从谱包索引文件读取数据，追加新的谱面元数据并写回；成功后选中该谱包与副本</remarks>
+        public async Task<bool> CopyChartAsync(int chartPackIndex, int chartIndex)
+        {
+            if (!CanModifyChart(chartPackIndex, chartIndex))
+            {
+                Debug.LogWarning($"谱面无法复制：谱包 {chartPackIndex} 谱面 {chartIndex}");
+                return false;
+            }
+
+            RuntimeChartPack chartPack = runtimeChartPacks[chartPackIndex];
+            ChartMetaData sourceMetaData = chartPack.ChartPackData.ChartMetaDatas[chartIndex];
+            var copiedMetaData = new ChartMetaData(
+                $"Charts/{CreateTimestampedRandomName()}.json",
+                sourceMetaData.OverrideDifficultyText,
+                sourceMetaData.Difficulty,
+                sourceMetaData.Level,
+                UidHelper.GenerateChartUid()
+            );
+
+            string sourceChartFilePath = PathUtil.Combine(chartPack.WorkspacePath, sourceMetaData.FilePath);
+            string copiedChartFilePath = PathUtil.Combine(chartPack.WorkspacePath, copiedMetaData.FilePath);
+            if (!ChartPackWorkspaceStorage.TryCopyChartFile(sourceChartFilePath, copiedChartFilePath, out string error))
+            {
+                Debug.LogError(error);
+                return false;
+            }
+
+            ChartPackLoadResult loadResult = await ChartPackIOHelper.LoadChartPackAsync(chartPack.SourcePath);
+            if (loadResult.ChartPack == null)
+            {
+                Debug.LogError($"复制谱面后读取谱包索引失败：{chartPack.SourcePath}");
+                CleanupCopiedChartFile(copiedChartFilePath);
+                return false;
+            }
+
+            List<ChartMetaData> chartMetaDatas = loadResult.ChartPack.ChartPackData.ChartMetaDatas;
+            int copiedChartIndex = chartMetaDatas.Count;
+            chartMetaDatas.Add(copiedMetaData);
+            if (!ChartPackWorkspaceStorage.TryWriteChartPackData(chartPack.SourcePath, loadResult.ChartPack.ChartPackData, out error))
+            {
+                Debug.LogError(error);
+                CleanupCopiedChartFile(copiedChartFilePath);
+                return false;
+            }
+
+            ApplyChartMetaDatas(chartPack, chartMetaDatas, () =>
+            {
+                SelectChartAndPackWithoutNotify(chartPackIndex, copiedChartIndex);
+            });
+            return true;
+        }
+
+        private static void CleanupCopiedChartFile(string copiedChartFilePath)
+        {
+            if (!ChartPackWorkspaceStorage.TryDeleteChartFile(copiedChartFilePath, out string deleteError))
+                Debug.LogWarning(deleteError);
+        }
+
+        /// <summary>
+        /// 删除指定谱包中的一个谱面并调整选中项
+        /// </summary>
+        /// <param name="chartPackIndex">谱包下标</param>
+        /// <param name="chartIndex">要删除的谱面下标</param>
+        /// <returns>是否删除成功</returns>
+        /// <remarks>先从谱包索引文件移除谱面并更新内存数据，再删除谱面文件；删除文件失败时仅记录警告</remarks>
+        public bool DeleteChart(int chartPackIndex, int chartIndex)
+        {
+            if (!CanModifyChart(chartPackIndex, chartIndex))
+            {
+                Debug.LogWarning($"谱面无法删除：谱包 {chartPackIndex} 谱面 {chartIndex}");
+                return false;
+            }
+
+            RuntimeChartPack chartPack = runtimeChartPacks[chartPackIndex];
+            ChartPackData chartPackData = chartPack.ChartPackData;
+            ChartMetaData chartMetaData = chartPackData.ChartMetaDatas[chartIndex];
+            var chartMetaDatas = new List<ChartMetaData>(chartPackData.ChartMetaDatas);
+            chartMetaDatas.RemoveAt(chartIndex);
+
+            Action? applySelectionChange = chartPackIndex == SelectedChartPackIndex
+                ? () => AdjustChartSelectionAfterRemoved(chartIndex)
+                : null;
+            if (!TrySaveAndApplyChartMetaDatas(chartPack, chartMetaDatas, applySelectionChange))
+                return false;
+
+            string chartFilePath = PathUtil.Combine(chartPack.WorkspacePath, chartMetaData.FilePath);
+            if (!ChartPackWorkspaceStorage.TryDeleteChartFile(chartFilePath, out string error))
+                Debug.LogWarning($"已从谱包索引移除谱面，但{error}");
+
+            return true;
+        }
+
+        /// <summary>
+        /// 将指定谱包中的一个谱面向上移动一位
+        /// </summary>
+        /// <param name="chartPackIndex">谱包下标</param>
+        /// <param name="chartIndex">要移动的谱面下标</param>
+        /// <returns>是否移动成功</returns>
+        public bool MoveUpChart(int chartPackIndex, int chartIndex) =>
+            ReorderChart(chartPackIndex, chartIndex, chartIndex - 1);
+
+        /// <summary>
+        /// 将指定谱包中的一个谱面向下移动一位
+        /// </summary>
+        /// <param name="chartPackIndex">谱包下标</param>
+        /// <param name="chartIndex">要移动的谱面下标</param>
+        /// <returns>是否移动成功</returns>
+        public bool MoveDownChart(int chartPackIndex, int chartIndex) =>
+            ReorderChart(chartPackIndex, chartIndex, chartIndex + 1);
+
+        /// <summary>
+        /// 在指定谱包中创建一张新谱面并选中，仅写入磁盘并更新内存数据
+        /// </summary>
+        /// <param name="chartPackIndex">谱包下标</param>
+        /// <returns>创建成功时为 true，否则为 false</returns>
+        /// <remarks>先创建谱面文件并更新谱包索引文件，再更新内存数据和选中状态；不加载谱面数据</remarks>
+        public bool CreateNewChart(int chartPackIndex)
+        {
+            if (!CanCreateChart(chartPackIndex))
+            {
+                Debug.LogWarning($"无法在该谱包中创建新谱面：{chartPackIndex}");
+                return false;
+            }
+
+            RuntimeChartPack chartPack = runtimeChartPacks[chartPackIndex];
+            ChartPackData chartPackData = chartPack.ChartPackData;
+            ChartMetaData chartMetaData = CreateNewChartMetaData();
+            int chartIndex = chartPackData.ChartMetaDatas.Count;
+            string chartFilePath = PathUtil.Combine(chartPack.WorkspacePath, chartMetaData.FilePath);
+            if (!ChartPackWorkspaceStorage.TryWriteChartData(chartFilePath, new ChartData(), out string error))
+            {
+                Debug.LogError(error);
+                return false;
+            }
+
+            var chartMetaDatas = new List<ChartMetaData>(chartPackData.ChartMetaDatas)
+            {
+                chartMetaData
+            };
+            if (!TrySaveAndApplyChartMetaDatas(chartPack, chartMetaDatas, () =>
+                {
+                    SelectChartAndPackWithoutNotify(chartPackIndex, chartIndex);
+                }))
+            {
+                if (!ChartPackWorkspaceStorage.TryDeleteChartFile(chartFilePath, out string deleteError))
+                    Debug.LogWarning(deleteError);
+                return false;
+            }
+
+            return true;
+        }
+
+        private bool IsChartPackEditable(int chartPackIndex) =>
+            chartPackIndex >= 0 &&
+            chartPackIndex < runtimeChartPacks.Count &&
+            !runtimeChartPacks[chartPackIndex].IsInternal;
+
+        /// <summary>
+        /// 写入谱包索引快照，成功后将谱面列表应用到内存并触发变更通知
+        /// </summary>
+        private bool TrySaveAndApplyChartMetaDatas(
+            RuntimeChartPack chartPack,
+            List<ChartMetaData> chartMetaDatas,
+            Action? applySelectionChange = null
+        )
+        {
+            ChartPackData snapshot = new ChartPackData(chartPack.ChartPackData)
+            {
+                ChartMetaDatas = chartMetaDatas
+            };
+            if (!ChartPackWorkspaceStorage.TryWriteChartPackData(chartPack.SourcePath, snapshot, out string error))
+            {
+                Debug.LogError(error);
+                return false;
+            }
+
+            ApplyChartMetaDatas(chartPack, chartMetaDatas, applySelectionChange);
+            return true;
+        }
+
+        private void ApplyChartMetaDatas(
+            RuntimeChartPack chartPack,
+            List<ChartMetaData> chartMetaDatas,
+            Action? applySelectionChange = null
+        )
+        {
+            chartPack.ChartPackData.ChartMetaDatas.Clear();
+            chartPack.ChartPackData.ChartMetaDatas.AddRange(chartMetaDatas);
+            applySelectionChange?.Invoke();
+            NotifyChartDataChanged();
+        }
+
+        private bool ReorderChart(int chartPackIndex, int fromIndex, int toIndex)
+        {
+            if (!CanModifyChart(chartPackIndex, fromIndex) ||
+                toIndex < 0 ||
+                toIndex >= runtimeChartPacks[chartPackIndex].ChartPackData.ChartMetaDatas.Count)
+            {
+                Debug.LogWarning($"谱面无法移动到目标位置：谱包 {chartPackIndex} 谱面 {fromIndex} -> {toIndex}");
+                return false;
+            }
+
+            if (fromIndex == toIndex)
+                return true;
+
+            RuntimeChartPack chartPack = runtimeChartPacks[chartPackIndex];
+            var chartMetaDatas = new List<ChartMetaData>(chartPack.ChartPackData.ChartMetaDatas);
+            ChartMetaData chartMetaData = chartMetaDatas[fromIndex];
+            chartMetaDatas.RemoveAt(fromIndex);
+            chartMetaDatas.Insert(toIndex, chartMetaData);
+
+            int? selectedIndex = chartPackIndex == SelectedChartPackIndex ? SelectedChartIndex : null;
+            Action? applySelectionChange = selectedIndex is int index
+                ? () => SelectedChartIndex = AdjustSelectedIndexAfterMove(index, fromIndex, toIndex)
+                : null;
+            return TrySaveAndApplyChartMetaDatas(chartPack, chartMetaDatas, applySelectionChange);
+        }
+
+        private void AdjustChartSelectionAfterRemoved(int removedIndex)
+        {
+            if (SelectedChartIndex is not int selectedIndex)
+                return;
+
+            if (selectedIndex > removedIndex)
+            {
+                SetSelectedChartIndex(selectedIndex - 1);
+                return;
+            }
+
+            if (selectedIndex != removedIndex)
+                return;
+
+            int chartCount = SelectedRuntimeChartPack.ChartPackData.ChartMetaDatas.Count;
+            if (chartCount == 0)
+                SetSelectedChartIndex(null);
+            else
+                SetSelectedChartIndex(Math.Min(removedIndex, chartCount - 1));
+        }
+
+        private static ChartMetaData CreateNewChartMetaData()
+        {
+            string randomName = CreateTimestampedRandomName();
+            return new ChartMetaData($"Charts/{randomName}.json", uid: UidHelper.GenerateChartUid());
+        }
+
+        #endregion
+
         #region 谱包、谱面、音乐版本选择
 
         /// <summary>
@@ -660,6 +952,17 @@ namespace CyanStars.Chart
 
             SelectedChartIndex = index;
             ChartData = null;
+        }
+
+        /// <summary>
+        /// 选中指定谱包中的指定谱面，不触发通知
+        /// </summary>
+        private void SelectChartAndPackWithoutNotify(int chartPackIndex, int chartIndex)
+        {
+            if (SelectedChartPackIndex != chartPackIndex)
+                ApplyChartPackSelection(chartPackIndex);
+
+            SetSelectedChartIndex(chartIndex);
         }
 
         /// <summary>
