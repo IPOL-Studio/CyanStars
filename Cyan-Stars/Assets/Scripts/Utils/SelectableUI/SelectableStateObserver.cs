@@ -1,5 +1,6 @@
 #nullable enable
 
+using System;
 using CyanStars.Utils.RadioButton;
 using UnityEngine;
 using UnityEngine.Events;
@@ -49,6 +50,11 @@ namespace CyanStars.Utils.SelectableUI
 
         public UnityEvent<UIState> OnStateChanged => onStateChanged;
 
+        /// <summary>
+        /// 状态被立即刷新时触发，参数为刷新后的状态
+        /// </summary>
+        public event Action<UIState>? OnStateRefreshed;
+
         private Selectable selectable = null!;
 
         private bool isKeepSelected; // 被选中（如果组件是 Toggle，将自动从 toggle.isOn 同步）
@@ -73,24 +79,12 @@ namespace CyanStars.Utils.SelectableUI
         protected override void OnEnable()
         {
             if (selectable is Toggle toggle)
-            {
-                isKeepSelected = toggle.isOn;
                 toggle.onValueChanged.AddListener(OnToggleValueChanged);
-            }
             else if (selectable is RadioButtonItem radioButton)
-            {
-                isKeepSelected = radioButton.IsChecked;
                 radioButton.OnValueChanged.AddListener(OnRadioButtonValueChanged);
-            }
-            else
-            {
-                isKeepSelected = false;
-            }
 
-            isHovered = false;
-            isFocused = false;
-            isPressed = false;
-            EvaluateState();
+            ClearInteractionState();
+            RefreshState();
         }
 
         protected override void OnDisable()
@@ -100,10 +94,8 @@ namespace CyanStars.Utils.SelectableUI
             else if (selectable is RadioButtonItem radioButton)
                 radioButton.OnValueChanged.RemoveListener(OnRadioButtonValueChanged);
 
+            ClearInteractionState();
             isKeepSelected = false;
-            isHovered = false;
-            isFocused = false;
-            isPressed = false;
             CurrentState = UIState.Normal;
         }
 
@@ -119,13 +111,40 @@ namespace CyanStars.Utils.SelectableUI
         }
 
         /// <summary>
-        /// 外界直接以 SetIsOnWithoutNotify() 修改 Toggle 时将无法收到监听，可手动调用此方法强制更新。
+        /// 外界绕过事件修改 Toggle 或 RadioButton 的选中值时，可手动调用此方法同步状态。
         /// </summary>
         public void RefreshToggleIson()
         {
+            SyncSelectedState();
+            EvaluateState();
+        }
+
+        /// <summary>
+        /// 重新同步选中状态并立即刷新视觉效果
+        /// </summary>
+        /// <remarks>不改变当前的悬停、焦点与按下状态，适用于列表项绑定新数据后刷新表现</remarks>
+        public void RefreshState()
+        {
+            SyncSelectedState();
+            EvaluateState();
+            OnStateRefreshed?.Invoke(CurrentState);
+        }
+
+        private void ClearInteractionState()
+        {
+            isHovered = false;
+            isFocused = false;
+            isPressed = false;
+        }
+
+        private void SyncSelectedState()
+        {
             if (selectable is Toggle toggle)
                 isKeepSelected = toggle.isOn;
-            EvaluateState();
+            else if (selectable is RadioButtonItem radioButton)
+                isKeepSelected = radioButton.IsChecked;
+            else
+                isKeepSelected = false;
         }
 
 

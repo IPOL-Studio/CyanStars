@@ -105,16 +105,20 @@ namespace CyanStars.Utils.SelectableUI
         {
             OnStateChanged(observer.CurrentState, true);
             observer.OnStateChanged.AddListener(OnStateChangedListener);
+            observer.OnStateRefreshed += OnStateRefreshedListener;
         }
 
         private void OnDisable()
         {
             observer.OnStateChanged.RemoveListener(OnStateChangedListener);
+            observer.OnStateRefreshed -= OnStateRefreshedListener;
             currentEffectSequence?.Kill();
             currentEffectSequence = null;
         }
 
         private void OnStateChangedListener(UIState state) => OnStateChanged(state, false);
+
+        private void OnStateRefreshedListener(UIState state) => OnStateChanged(state, true);
 
         private void OnStateChanged(UIState state, bool instant)
         {
