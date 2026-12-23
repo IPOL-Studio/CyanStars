@@ -34960,7 +34960,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ff48d4041eb5e114393c5f93c0db8eec, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: CyanStars::CyanStars.Utils.CustomScrollRect
+  m_EditorClassIdentifier: CyanStars::CyanStars.Utils.ControllableScrollRect
   m_Content: {fileID: 1023559425}
   m_Horizontal: 0
   m_Vertical: 1
