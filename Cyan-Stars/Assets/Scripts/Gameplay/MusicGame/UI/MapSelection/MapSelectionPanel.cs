@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using CyanStars.Chart;
 using CyanStars.Framework;
 using CyanStars.Framework.UI;
@@ -23,7 +24,13 @@ namespace CyanStars.Gameplay.MusicGame
         private Button backButton = null!;
 
         [SerializeField]
+        private Button openChartPackPopupButton = null!;
+
+        [SerializeField]
         private Button showInfoButton = null!;
+
+        [SerializeField]
+        private ChartPackSelectionPopup chartPackSelectionPopup = null!;
 
         [SerializeField]
         private ChartPackInfoPopup chartPackInfoPopup = null!;
@@ -36,17 +43,29 @@ namespace CyanStars.Gameplay.MusicGame
 
         private float pageRatio;
         private Tween? starTween;
+        private Task? uiRefreshTask;
+        private ChartModule chartModule = null!;
 
-        public MapItemData CurrentSelectedMap { get; set; } = null!;
+        public MapItemData? CurrentSelectedMap { get; set; }
 
 
         protected override void OnCreate()
         {
+            chartModule = GameRoot.GetDataModule<ChartModule>();
+
+            chartPackSelectionPopup.Init(chartModule);
+            chartPackSelectionPopup.OnClosed += OnChartPackSelectionPopupClosed;
+
+            // 弹窗需要显示在屏幕模糊层之上，因此挂到全局 Overlay 画布下
+            Transform popupRoot = GameRoot.UI.PopupOverlayCanvas.transform;
+            chartPackInfoPopup.transform.SetParent(popupRoot, false);
+            chartPackSelectionPopup.transform.SetParent(popupRoot, false);
+
             // 查找、初始化、注册选曲页子页面组件
             var pages = this.GetComponentsInChildren<IMapSelectionPage>(true);
             foreach (var page in pages)
             {
-                page.OnInit(this);
+                page.OnInit(this, chartModule);
                 PageDict.Add(page.GetType(), page);
                 ((Component)page).gameObject.SetActive(false);
             }
@@ -66,20 +85,11 @@ namespace CyanStars.Gameplay.MusicGame
                     // TODO: 返回到主菜单
                 }
             });
+            openChartPackPopupButton.onClick.AddListener(chartPackSelectionPopup.OpenCanvas);
         }
 
         public override void OnOpen()
         {
-            // 进入选曲页时，如果没有选中谱包，自动选择第一个谱包，如果下标越界则自动选择最后一个谱包
-            // TODO: 在新建谱包进入制谱器时，此值可能为 null，后续考虑改为 bool 标记
-            // TODO: 改为玩家上次选择的序号
-            var chartModule = GameRoot.GetDataModule<ChartModule>();
-            if (chartModule.SelectedChartPackIndex >= chartModule.RuntimeChartPacks.Count)
-                chartModule.SelectChartPack(chartModule.RuntimeChartPacks.Count - 1);
-            CurrentSelectedMap =
-                MapItemData.Create(chartModule.SelectedChartPackIndex, chartModule.SelectedRuntimeChartPack);
-
-
             pageRatio = 0;
             PageStack.Clear();
 
@@ -89,24 +99,83 @@ namespace CyanStars.Gameplay.MusicGame
             StarController.GenerateStars();
         }
 
+        /// <summary>
+        /// 重置选曲面板及其子组件的全部状态
+        /// </summary>
+        /// <remarks>面板回收前调用，避免下次从对象池取回时残留上次界面与数据状态</remarks>
+        public void ResetState()
+        {
+            starTween?.Kill();
+            starTween = null;
+            pageRatio = 0;
+            CurrentSelectedMap = null;
+
+            foreach (IMapSelectionPage page in PageDict.Values)
+            {
+                page.ResetState();
+            }
+
+            PageStack.Clear();
+
+            autoModeToggle.SetIsOnWithoutNotify(
+                GameRoot.GetDataModule<MusicGamePlayingDataModule>().IsAutoMode);
+            chartPackInfoPopup.ResetState();
+            chartPackSelectionPopup.ResetState();
+            StarController.ResetState();
+        }
+
         public override void OnClose()
         {
             showInfoButton.onClick.RemoveListener(OpenInfoPopup);
-
-            if (starTween?.IsPlaying() ?? false)
-            {
-                starTween.Kill();
-                starTween = null;
-            }
-
-            var args = new MapSelectionPageChangeArgs() { FadeTime = 0f };
-            while (PageStack.Count > 0)
-            {
-                var page = PageStack.Pop();
-                page.OnExit(args);
-            }
-
+            ResetState();
             base.OnClose();
+        }
+
+        private void OnEnable()
+        {
+            chartPackSelectionPopup.gameObject.SetActive(true);
+        }
+
+        private void OnDisable()
+        {
+            chartPackInfoPopup.gameObject.SetActive(false);
+            chartPackSelectionPopup.gameObject.SetActive(false);
+        }
+
+        public override void OnDestroy()
+        {
+            chartPackSelectionPopup.OnClosed -= OnChartPackSelectionPopupClosed;
+            Destroy(chartPackSelectionPopup.gameObject);
+            Destroy(chartPackInfoPopup.gameObject);
+            base.OnDestroy();
+        }
+
+        private void OnChartPackSelectionPopupClosed()
+        {
+            _ = RefreshChartPackUIAsync();
+        }
+
+        /// <summary>
+        /// 用内存中的谱包数据刷新选曲界面
+        /// </summary>
+        public async Task RefreshChartPackUIAsync()
+        {
+            if (uiRefreshTask is { IsCompleted: false })
+            {
+                await uiRefreshTask;
+                return;
+            }
+
+            uiRefreshTask = RefreshChartPackUIInternalAsync();
+            await uiRefreshTask;
+        }
+
+        private async Task RefreshChartPackUIInternalAsync()
+        {
+            if (IsActive<MapListPage>())
+            {
+                await ((MapListPage)PageDict[typeof(MapListPage)]).RefreshAsync();
+            }
         }
 
         public void ChangePage<T>() where T : IMapSelectionPage
@@ -117,7 +186,10 @@ namespace CyanStars.Gameplay.MusicGame
                 return;
             }
 
-            var args = new MapSelectionPageChangeArgs() { FadeTime = 1.2f, AnimationEase = Ease.OutQuart };
+            var args = new MapSelectionPageChangeArgs()
+            {
+                FadeTime = 1.2f, AnimationEase = Ease.OutQuart
+            };
 
             var currentPage = PageStack.Count > 0 ? PageStack.Peek() : null;
 
@@ -138,7 +210,10 @@ namespace CyanStars.Gameplay.MusicGame
 
         private void BackToPrePage()
         {
-            var args = new MapSelectionPageChangeArgs() { FadeTime = 1.2f, AnimationEase = Ease.OutQuart };
+            var args = new MapSelectionPageChangeArgs()
+            {
+                FadeTime = 1.2f, AnimationEase = Ease.OutQuart
+            };
 
             if (starTween?.IsPlaying() ?? false)
                 starTween.Kill(false);
@@ -159,16 +234,18 @@ namespace CyanStars.Gameplay.MusicGame
 
         private void OpenInfoPopup()
         {
-            chartPackInfoPopup.SetInfoRawText(CurrentSelectedMap.RuntimeChartPack.ChartPackData.ChartPackInfo);
+            RuntimeChartPack selectedChartPack = chartModule.SelectedRuntimeChartPack;
+            chartPackInfoPopup.SetInfoRawText(selectedChartPack.ChartPackData.ChartPackInfo);
             chartPackInfoPopup.gameObject.SetActive(true);
         }
     }
 
     public interface IMapSelectionPage
     {
-        void OnInit(MapSelectionPanel owner);
+        void OnInit(MapSelectionPanel owner, ChartModule chartModule);
         void OnEnter(MapSelectionPageChangeArgs args);
         void OnExit(MapSelectionPageChangeArgs args);
+        void ResetState();
     }
 
     public struct MapSelectionPageChangeArgs

@@ -28,15 +28,11 @@ namespace CyanStars.Gameplay.MusicGame
         private Coroutine staffCarouseCor;
 
 
-        public void OnInit(MapSelectionPanel owner)
+        public void OnInit(MapSelectionPanel owner, ChartModule chartModule)
         {
             this.owner = owner;
 
-            startButton.onClick.AddListener(async () =>
-            {
-                ChartModule module = GameRoot.GetDataModule<ChartModule>();
-                GameRoot.ChangeProcedure<MusicGameProcedure>();
-            });
+            startButton.onClick.AddListener(() => GameRoot.ChangeProcedure<MusicGameProcedure>());
 
             canvasGroup = GetComponent<CanvasGroup>();
         }
@@ -81,6 +77,25 @@ namespace CyanStars.Gameplay.MusicGame
                 .SetEase(args.AnimationEase)
                 .OnComplete(() => gameObject.SetActive(false))
                 .OnKill(() => runningTween = null);
+        }
+
+        /// <summary>
+        /// 重置 Staff 页的界面与协程状态
+        /// </summary>
+        public void ResetState()
+        {
+            runningTween?.Kill(false);
+            runningTween = null;
+
+            if (staffCarouseCor != null)
+                StopCoroutine(staffCarouseCor);
+            staffCarouseCor = null;
+
+            lastStaffGroupKeepTime = -1;
+            staffCarouseInterval = null;
+            canvasGroup.alpha = 1;
+            canvasGroup.interactable = false;
+            gameObject.SetActive(false);
         }
 
         private IEnumerator CarouselStaffStarsCor()
