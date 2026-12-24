@@ -199,7 +199,7 @@ namespace CyanStars.Gameplay.ChartEditor.ViewModel
                     }
                 ))
             {
-                PopupView.ShowError("无法导入曲绘", "无法打开文件选择对话框，请稍后重试。");
+                ButtonPopupView.ShowError("无法导入曲绘", "无法打开文件选择对话框，请稍后重试。");
             }
         }
 
@@ -219,7 +219,7 @@ namespace CyanStars.Gameplay.ChartEditor.ViewModel
 
             if (!Model.TryImportAsset(coverFilePath, CoverFileName, out FileHandle? coverFileHandle, out string newTargetRelativePath))
             {
-                PopupView.ShowError("无法导入曲绘", "无法读取选中的图片，或图片无法保存到谱包工作区，请检查日志。");
+                ButtonPopupView.ShowError("无法导入曲绘", "无法读取选中的图片，或图片无法保存到谱包工作区，请检查日志。");
                 return;
             }
 

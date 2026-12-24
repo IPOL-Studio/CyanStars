@@ -10,7 +10,7 @@ using UnityEngine.UI;
 
 namespace CyanStars.Gameplay.ChartEditor.View
 {
-    public class ChartPackDataView : BasePopupView<ChartPackDataViewModel>
+    public class ChartPackDataView : BaseCanvasPopupView<ChartPackDataViewModel>
     {
         [Header("组件引用")]
         [SerializeField]

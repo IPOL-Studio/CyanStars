@@ -10,7 +10,7 @@ using UnityEngine.UI;
 
 namespace CyanStars.Gameplay.ChartEditor.View
 {
-    public class MusicVersionView : BasePopupView<MusicVersionViewModel>
+    public class MusicVersionView : BaseCanvasPopupView<MusicVersionViewModel>
     {
         [Header("列表子 View")]
         [SerializeField]
