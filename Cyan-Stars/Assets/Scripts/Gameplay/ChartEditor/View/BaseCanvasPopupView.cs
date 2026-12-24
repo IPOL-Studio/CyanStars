@@ -7,6 +7,7 @@ using CyanStars.Framework;
 using CyanStars.Gameplay.ChartEditor.Command;
 using CyanStars.Gameplay.ChartEditor.ViewModel;
 using CyanStars.Graphics;
+using CyanStars.Utils;
 using R3;
 using UnityEngine;
 using UnityEngine.UI;
