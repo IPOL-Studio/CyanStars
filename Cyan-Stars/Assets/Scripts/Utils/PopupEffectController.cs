@@ -3,7 +3,6 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using CyanStars.Gameplay.ChartEditor.View;
 using DG.Tweening;
 using UnityEngine;
 
@@ -12,9 +11,6 @@ namespace CyanStars.Utils
     /// <summary>
     /// 控制弹窗整体的打开与关闭动画。
     /// </summary>
-    /// <remarks>
-    /// 挂载到弹窗预制体。同对象存在 <see cref="ButtonPopupView"/> 时自动订阅其开关事件。
-    /// </remarks>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(CanvasGroup))]
     public class PopupEffectController : MonoBehaviour
@@ -27,7 +23,6 @@ namespace CyanStars.Utils
 
         private CanvasGroup canvasGroup = null!;
         private RectTransform rectTransform = null!;
-        private ButtonPopupView? popupView;
         private Tween? activeSequence;
         private int operationVersion;
 
@@ -47,13 +42,6 @@ namespace CyanStars.Utils
             rectTransform = (RectTransform)transform;
             ApplyClosedState();
             NotifyAlphaChanged();
-
-            if (TryGetComponent(out ButtonPopupView view))
-            {
-                popupView = view;
-                view.Opening += ShowPopupCanvas;
-                view.Closing += HidePopupCanvas;
-            }
         }
 
         private void OnDestroy()
@@ -61,12 +49,6 @@ namespace CyanStars.Utils
             operationVersion++;
             activeSequence?.Kill();
             activeSequence = null;
-
-            if (popupView is null)
-                return;
-
-            popupView.Opening -= ShowPopupCanvas;
-            popupView.Closing -= HidePopupCanvas;
         }
 
         /// <summary>

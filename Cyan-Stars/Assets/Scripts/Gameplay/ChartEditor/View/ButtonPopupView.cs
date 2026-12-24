@@ -3,7 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
-using System.Threading.Tasks;
+using CyanStars.Utils;
 using R3;
 using TMPro;
 using UnityEngine;
@@ -42,24 +42,7 @@ namespace CyanStars.Gameplay.ChartEditor.View
         [SerializeField]
         private GameObject buttonsFrame = null!;
 
-        /// <summary>
-        /// 弹窗开始打开时触发。
-        /// </summary>
-        /// <remarks>
-        /// 订阅者应返回表示打开动画完成的任务，弹窗会等待所有订阅者完成。
-        /// 无订阅者时弹窗立即完成打开。
-        /// </remarks>
-        public event Func<CancellationToken, Task>? Opening;
-
-        /// <summary>
-        /// 弹窗开始关闭时触发。
-        /// </summary>
-        /// <remarks>
-        /// 订阅者应返回表示关闭动画完成的任务，弹窗会等待所有订阅者完成后再禁用画布并清理按钮。
-        /// 无订阅者时弹窗立即关闭。
-        /// </remarks>
-        public event Func<CancellationToken, Task>? Closing;
-
+        private PopupEffectController? effectController;
         private PopupState state = PopupState.Closed;
         private CancellationTokenSource? cts;
 
@@ -67,6 +50,7 @@ namespace CyanStars.Gameplay.ChartEditor.View
         {
             instance = this;
             canvas.enabled = false;
+            TryGetComponent<PopupEffectController>(out effectController);
             closeCanvasButton
                 .OnClickAsObservable()
                 .Subscribe(_ => Close())
@@ -143,7 +127,8 @@ namespace CyanStars.Gameplay.ChartEditor.View
             CancellationToken token = ResetCts();
             try
             {
-                await InvokeHandlersAsync(Opening, token);
+                if (effectController != null)
+                    await effectController.ShowPopupCanvas(token);
                 state = PopupState.Open;
             }
             catch (OperationCanceledException)
@@ -156,24 +141,13 @@ namespace CyanStars.Gameplay.ChartEditor.View
             CancellationToken token = ResetCts();
             try
             {
-                await InvokeHandlersAsync(Closing, token);
+                if (effectController != null)
+                    await effectController.HidePopupCanvas(token);
                 SetClosed();
                 state = PopupState.Closed;
             }
             catch (OperationCanceledException)
             {
-            }
-        }
-
-        private static async Task InvokeHandlersAsync(Func<CancellationToken, Task>? handlers, CancellationToken token)
-        {
-            if (handlers is null)
-                return;
-
-            foreach (Delegate subscriber in handlers.GetInvocationList())
-            {
-                token.ThrowIfCancellationRequested();
-                await ((Func<CancellationToken, Task>)subscriber)(token);
             }
         }
 
