@@ -248,7 +248,7 @@ namespace CyanStars.Gameplay.ChartEditor.ViewModel
                     }
                 ))
             {
-                PopupView.ShowError("无法导入音乐", "无法打开文件选择对话框，请稍后重试。");
+                ButtonPopupView.ShowError("无法导入音乐", "无法打开文件选择对话框，请稍后重试。");
             }
         }
 
@@ -267,13 +267,13 @@ namespace CyanStars.Gameplay.ChartEditor.ViewModel
             // FileBrowser 通常会实时检测文件存在状态并从对话框中删除文件避免选中，此处仅作为防御措施
             if (!Model.ChartPackData.CurrentValue.MusicVersions.Contains(targetMusicVersion))
             {
-                PopupView.ShowError("无法导入音乐", "目标音乐版本已被删除，请重新选择要导入的版本。");
+                ButtonPopupView.ShowError("无法导入音乐", "目标音乐版本已被删除，请重新选择要导入的版本。");
                 return;
             }
 
             if (!Model.TryImportAsset(audioFilePath, null, out FileHandle? audioFileHandle, out string newTargetRelativePath))
             {
-                PopupView.ShowError("无法导入音乐", "无法读取选中的音乐文件，或音乐无法保存到谱包工作区，请检查日志。");
+                ButtonPopupView.ShowError("无法导入音乐", "无法读取选中的音乐文件，或音乐无法保存到谱包工作区，请检查日志。");
                 return;
             }
 
@@ -294,7 +294,7 @@ namespace CyanStars.Gameplay.ChartEditor.ViewModel
 
                 Model.DiscardAsset(newAudioHandle);
 
-                PopupView.ShowError("无法导入音乐", "选中的音乐文件文件名与其他音乐版本文件名重复，请重命名后再次导入");
+                ButtonPopupView.ShowError("无法导入音乐", "选中的音乐文件文件名与其他音乐版本文件名重复，请重命名后再次导入");
                 return;
             }
 

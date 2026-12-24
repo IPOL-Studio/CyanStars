@@ -7248,7 +7248,10 @@ GameObject:
   m_Component:
   - component: {fileID: 390244689}
   - component: {fileID: 390244691}
+  - component: {fileID: 390244694}
+  - component: {fileID: 390244695}
   - component: {fileID: 390244692}
+  - component: {fileID: 390244693}
   m_Layer: 5
   m_Name: PopupCanvas
   m_TagString: Untagged
@@ -7300,6 +7303,32 @@ Canvas:
   m_SortingLayerID: 0
   m_SortingOrder: 0
   m_TargetDisplay: 0
+--- !u!225 &390244694
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 390244688}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
+--- !u!114 &390244695
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 390244688}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c4425205366a8354b92a59544e6c6195, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: CyanStars::CyanStars.Utils.PopupEffectController
+  tweenDuration: 0.2
+  closedScale: 1.02
 --- !u!114 &390244692
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -7318,6 +7347,18 @@ MonoBehaviour:
   titleText: {fileID: 9055236001129802558}
   describeText: {fileID: 1320205474}
   buttonsFrame: {fileID: 918392531}
+--- !u!114 &390244693
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 390244688}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7b3e9a2c4d1f4058b6e2c9a1d7f3b5e8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: CyanStars::CyanStars.Graphics.ScreenBlurSource
 --- !u!1001 &393454293
 PrefabInstance:
   m_ObjectHideFlags: 0

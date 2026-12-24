@@ -11,7 +11,7 @@ using UnityEngine.UI;
 
 namespace CyanStars.Gameplay.ChartEditor.View
 {
-    public class ChartDataView : BasePopupView<ChartDataViewModel>
+    public class ChartDataView : BaseCanvasPopupView<ChartDataViewModel>
     {
         [SerializeField]
         private Sprite selectedToggleSprite = null!;

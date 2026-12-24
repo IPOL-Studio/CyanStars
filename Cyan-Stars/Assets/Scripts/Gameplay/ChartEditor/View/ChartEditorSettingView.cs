@@ -9,7 +9,7 @@ using UnityEngine.Audio;
 
 namespace CyanStars.Gameplay.ChartEditor.View
 {
-    public class ChartEditorSettingView : BasePopupView<ChartEditorSettingViewModel>
+    public class ChartEditorSettingView : BaseCanvasPopupView<ChartEditorSettingViewModel>
     {
         [SerializeField]
         private AudioMixer audioMixer = null!;

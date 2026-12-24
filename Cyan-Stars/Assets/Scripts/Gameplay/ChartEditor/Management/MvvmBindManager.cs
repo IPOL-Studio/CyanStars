@@ -55,7 +55,7 @@ namespace CyanStars.Gameplay.ChartEditor.Management
         private EditAreaView editAreaView = null!;
 
         [SerializeField]
-        private PopupView popupView = null!;
+        private ButtonPopupView buttonPopupView = null!;
 
         [SerializeField]
         private ChartEditorSettingView settingView = null!;
