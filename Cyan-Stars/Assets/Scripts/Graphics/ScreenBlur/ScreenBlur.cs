@@ -11,10 +11,10 @@ namespace CyanStars.Graphics
     /// </summary>
     public static class ScreenBlur
     {
-        private static readonly Dictionary<PopupVisibility, float> ProgressByPopup = new();
+        private static readonly Dictionary<ScreenBlurSource, float> AlphaBySource = new();
 
         /// <summary>
-        /// 当前全屏模糊强度，取所有弹窗进度的最大值，范围为 0 到 1。
+        /// 当前全屏模糊强度，取所有弹窗透明度的最大值，范围为 0 到 1。
         /// </summary>
         public static float Strength { get; private set; }
 
@@ -24,20 +24,20 @@ namespace CyanStars.Graphics
         public static bool IsActive => Strength > 0f;
 
         /// <summary>
-        /// 更新指定弹窗的模糊进度。
+        /// 记录弹窗来源的透明度。
         /// </summary>
-        /// <param name="source">弹窗可见性组件。</param>
-        /// <param name="progress">弹窗显示进度，范围为 0 到 1。</param>
+        /// <param name="source">来源组件。</param>
+        /// <param name="alpha">弹窗透明度，范围为 0 到 1。</param>
         /// <exception cref="ArgumentNullException"><paramref name="source"/> 为 null。</exception>
-        public static void SetProgress(PopupVisibility source, float progress)
+        public static void RecordAlpha(ScreenBlurSource source, float alpha)
         {
             if (source == null)
                 throw new ArgumentNullException(nameof(source));
 
-            if (progress <= 0f)
-                ProgressByPopup.Remove(source);
+            if (alpha <= 0f)
+                AlphaBySource.Remove(source);
             else
-                ProgressByPopup[source] = Mathf.Clamp01(progress);
+                AlphaBySource[source] = Mathf.Clamp01(alpha);
 
             RecalculateStrength();
         }
@@ -45,10 +45,10 @@ namespace CyanStars.Graphics
         private static void RecalculateStrength()
         {
             float strength = 0f;
-            foreach (float progress in ProgressByPopup.Values)
+            foreach (float alpha in AlphaBySource.Values)
             {
-                if (progress > strength)
-                    strength = progress;
+                if (alpha > strength)
+                    strength = alpha;
             }
 
             Strength = strength;
@@ -57,7 +57,7 @@ namespace CyanStars.Graphics
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticState()
         {
-            ProgressByPopup.Clear();
+            AlphaBySource.Clear();
             Strength = 0f;
         }
     }

@@ -225,6 +225,7 @@ GameObject:
   - component: {fileID: 994941279456320302}
   - component: {fileID: 4156534476063051236}
   - component: {fileID: 7056957641296581578}
+  - component: {fileID: 2674571995372115330}
   m_Layer: 5
   m_Name: "\u5F39\u7A97Canvas"
   m_TagString: Untagged
@@ -320,6 +321,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: CyanStars::CyanStars.Utils.PopupEffectController
   tweenDuration: 0.2
   closedScale: 1.02
+--- !u!114 &2674571995372115330
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 994941279456320296}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7b3e9a2c4d1f4058b6e2c9a1d7f3b5e8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: CyanStars::CyanStars.Graphics.ScreenBlurSource
 --- !u!1001 &2638294082254620088
 PrefabInstance:
   m_ObjectHideFlags: 0
