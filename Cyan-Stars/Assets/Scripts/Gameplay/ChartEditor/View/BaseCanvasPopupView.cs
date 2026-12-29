@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using CyanStars.Framework;
 using CyanStars.Gameplay.ChartEditor.Command;
 using CyanStars.Gameplay.ChartEditor.ViewModel;
+using CyanStars.Utils;
 using R3;
 using UnityEngine;
 using UnityEngine.UI;
@@ -16,7 +17,7 @@ namespace CyanStars.Gameplay.ChartEditor.View
     /// 制谱器弹窗 View 基类
     /// </summary>
     [RequireComponent(typeof(Canvas))]
-    public abstract class BasePopupView<TViewModel> : BaseView<TViewModel>
+    public abstract class BaseCanvasPopupView<TViewModel> : BaseView<TViewModel>
         where TViewModel : BaseViewModel
     {
         [SerializeField]
@@ -25,7 +26,7 @@ namespace CyanStars.Gameplay.ChartEditor.View
         private Canvas canvas = null!;
         private CommandStack commandStack = null!;
 
-        private ChartEditorPopupEffectController? effectController;
+        private PopupEffectController? effectController;
         private CancellationTokenSource? cts;
         private readonly ReactiveProperty<bool> CanvasVisibility = new(false);
 
@@ -33,7 +34,7 @@ namespace CyanStars.Gameplay.ChartEditor.View
         protected virtual void Awake()
         {
             canvas = GetComponent<Canvas>();
-            TryGetComponent<ChartEditorPopupEffectController>(out effectController);
+            TryGetComponent<PopupEffectController>(out effectController);
         }
 
         protected virtual void OnDestroy()
@@ -41,9 +42,7 @@ namespace CyanStars.Gameplay.ChartEditor.View
             if (CanvasVisibility.CurrentValue) // 如果销毁时弹窗出于打开状态，先发送关闭通知。之后如果改用对象池需要再次验证逻辑，目前无问题
                 ViewModel.NotifyCanvasVisibilityChanged(false);
 
-            cts?.Cancel();
-            cts?.Dispose();
-            cts = null;
+            CancelCts();
         }
 
 
@@ -89,47 +88,55 @@ namespace CyanStars.Gameplay.ChartEditor.View
 
         protected virtual async Task OpenCanvas()
         {
-            cts?.Cancel();
-            cts?.Dispose();
-            cts = new CancellationTokenSource();
+            CancellationToken token = ResetCts();
 
             canvas.enabled = true;
 
-            if (effectController != null)
+            if (effectController == null)
+                return;
+
+            try
             {
-                try
-                {
-                    await effectController.ShowPopupCanvas(cts.Token);
-                }
-                catch (OperationCanceledException)
-                {
-                    // 被 cts.Token 取消而抛出异常，Pass
-                }
+                await effectController.ShowPopupCanvas(token);
+            }
+            catch (OperationCanceledException)
+            {
+                // 被新的操作或销毁取消，Pass
             }
         }
 
         protected virtual async Task CloseCanvas()
         {
-            cts?.Cancel();
-            cts?.Dispose();
-            cts = new CancellationTokenSource();
+            CancellationToken token = ResetCts();
 
             if (effectController != null)
             {
                 try
                 {
-                    await effectController.HidePopupCanvas(cts.Token);
-                    canvas.enabled = false;
+                    await effectController.HidePopupCanvas(token);
                 }
                 catch (OperationCanceledException)
                 {
-                    // 被 cts.Token 取消而抛出异常，Pass
+                    // 被新的操作或销毁取消，由新操作接管画布状态
+                    return;
                 }
             }
-            else
-            {
-                canvas.enabled = false;
-            }
+
+            canvas.enabled = false;
+        }
+
+        private CancellationToken ResetCts()
+        {
+            CancelCts();
+            cts = new CancellationTokenSource();
+            return cts.Token;
+        }
+
+        private void CancelCts()
+        {
+            cts?.Cancel();
+            cts?.Dispose();
+            cts = null;
         }
     }
 }

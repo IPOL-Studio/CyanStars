@@ -24,8 +24,9 @@ MonoBehaviour:
     probeSamplingDebugMesh: {fileID: 0}
     probeSamplingDebugTexture: {fileID: 0}
     probeVolumeBlendStatesCS: {fileID: 0}
-  m_RendererFeatures: []
-  m_RendererFeatureMap: 
+  m_RendererFeatures:
+  - {fileID: 5732941086729451301}
+  m_RendererFeatureMap: 2537c0408b7f8f4f
   m_UseNativeRenderPass: 0
   xrSystemData: {fileID: 11400000, guid: 60e1133243b97e347b653163a8c01b64, type: 2}
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
@@ -54,3 +55,20 @@ MonoBehaviour:
   m_DepthTextureFormat: 0
   m_AccurateGbufferNormals: 0
   m_IntermediateTextureMode: 1
+--- !u!114 &5732941086729451301
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d92b5a1c7e4f4863b0c6a8e2f1d3c5b7, type: 3}
+  m_Name: ScreenBlurRendererFeature
+  m_EditorClassIdentifier: Assembly-CSharp::CyanStars.Graphics.ScreenBlurRendererFeature
+  m_Active: 1
+  settings:
+    RenderPassEvent: 600
+    Material: {fileID: 2100000, guid: 8c3e6b1a5d2f47c9a4e0b7d1f6c2a9e3, type: 2}
+    MaxBlurRadius: 10

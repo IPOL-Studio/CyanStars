@@ -5178,8 +5178,9 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c4425205366a8354b92a59544e6c6195, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: CyanStars::CyanStars.Gameplay.ChartEditor.ChartEditorPopupEffectController
+  m_EditorClassIdentifier: CyanStars::CyanStars.Utils.PopupEffectController
   tweenDuration: 0.2
+  closedScale: 1.02
 --- !u!1 &6014618257710284587
 GameObject:
   m_ObjectHideFlags: 0

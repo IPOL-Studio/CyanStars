@@ -132,13 +132,13 @@ namespace CyanStars.Gameplay.ChartEditor.ViewModel
         {
             if (!GameRoot.File.Environment.CanExportFolder)
             {
-                PopupView.ShowError("无法导出谱包", "当前平台不支持导出谱包。");
+                ButtonPopupView.ShowError("无法导出谱包", "当前平台不支持导出谱包。");
                 return;
             }
 
             // TODO: 将导出的文件打包为一个专有后缀名的文件
             if (!GameRoot.File.TryOpenSaveFolderPathBrowser(ExportChartPackTo, null, "导出到"))
-                PopupView.ShowError("无法导出谱包", "无法打开文件夹选择对话框，请稍后重试。");
+                ButtonPopupView.ShowError("无法导出谱包", "无法打开文件夹选择对话框，请稍后重试。");
         }
 
         /// <summary>
@@ -156,14 +156,14 @@ namespace CyanStars.Gameplay.ChartEditor.ViewModel
                     FolderTransferDirection.Export,
                     out string error))
             {
-                PopupView.ShowError("无法导出谱包", error);
+                ButtonPopupView.ShowError("无法导出谱包", error);
                 return;
             }
 
             // 2. 再把当前谱包保存到玩家数据路径，保存失败则取消导出
             if (!ChartEditorSaver.SaveChartAndAssetsToDisk(Model, GameRoot.File))
             {
-                PopupView.ShowError("无法导出谱包", "保存谱包数据失败，已取消导出。具体原因见日志。");
+                ButtonPopupView.ShowError("无法导出谱包", "保存谱包数据失败，已取消导出。具体原因见日志。");
                 return;
             }
 
@@ -174,7 +174,7 @@ namespace CyanStars.Gameplay.ChartEditor.ViewModel
             if (!GameRoot.File.TryExportFolder(Model.WorkspacePath, destPath, out _, out string exportError))
             {
                 // 校验类失败有明确原因；复制阶段失败的原因见日志
-                PopupView.ShowError(
+                ButtonPopupView.ShowError(
                     "无法导出谱包",
                     string.IsNullOrEmpty(exportError) ? "复制谱包文件失败，具体原因见日志。" : exportError);
             }

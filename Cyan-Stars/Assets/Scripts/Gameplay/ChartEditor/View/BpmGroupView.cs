@@ -13,7 +13,7 @@ using UnityEngine.UI;
 
 namespace CyanStars.Gameplay.ChartEditor.View
 {
-    public class BpmGroupView : BasePopupView<BpmGroupViewModel>
+    public class BpmGroupView : BaseCanvasPopupView<BpmGroupViewModel>
     {
         [Header("列表子 View")]
         [SerializeField]
