@@ -61,7 +61,7 @@ namespace CyanStars.Gameplay.ChartEditor.Procedure
             sceneRoot!.gameObject.SetActive(false);
 
             var chartModule = GameRoot.GetDataModule<ChartModule>();
-            if (chartModule.SelectedChartPackIndex != null && chartModule.SelectedChartIndex != null)
+            if (chartModule.SelectedChartIndex != null)
                 await chartModule.LoadSelectedChartDataAsync();
 
             List<string> assetsToInit = ChartEditorAssetHelper.AllPaths;

@@ -74,12 +74,10 @@ namespace CyanStars.Gameplay.MusicGame
             // TODO: 在新建谱包进入制谱器时，此值可能为 null，后续考虑改为 bool 标记
             // TODO: 改为玩家上次选择的序号
             var chartModule = GameRoot.GetDataModule<ChartModule>();
-            if (chartModule.SelectedChartPackIndex == null)
-                chartModule.SelectChartPackData(0);
             if (chartModule.SelectedChartPackIndex >= chartModule.RuntimeChartPacks.Count)
-                chartModule.SelectChartPackData(chartModule.RuntimeChartPacks.Count - 1);
+                chartModule.SelectChartPack(chartModule.RuntimeChartPacks.Count - 1);
             CurrentSelectedMap =
-                MapItemData.Create((int)chartModule.SelectedChartPackIndex!, chartModule.SelectedRuntimeChartPack!);
+                MapItemData.Create(chartModule.SelectedChartPackIndex, chartModule.SelectedRuntimeChartPack);
 
 
             pageRatio = 0;
