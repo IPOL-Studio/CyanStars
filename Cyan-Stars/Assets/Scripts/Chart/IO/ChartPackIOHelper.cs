@@ -8,7 +8,6 @@ using CyanStars.Framework;
 using CyanStars.Framework.Asset;
 using CyanStars.Framework.File;
 using CyanStars.Framework.File.AppPaths;
-using CyanStars.Framework.File.Serialization;
 using CyanStars.Gameplay.MusicGame;
 using CyanStars.Utils;
 using UnityEngine;
@@ -16,7 +15,7 @@ using UnityEngine;
 namespace CyanStars.Chart.IO
 {
     /// <summary>
-    /// 谱包读写器 — 负责谱包的批量/增量加载和顺序文件读写
+    /// 谱包读写器 — 负责谱包的批量/增量加载
     /// </summary>
     public static class ChartPackIOHelper
     {
@@ -39,14 +38,6 @@ namespace CyanStars.Chart.IO
         private const string InternalChartPackSOPath =
             "Assets/BundleRes/ScriptObjects/InternalMap/InternalMapList.asset";
 
-        /// <summary>
-        /// 玩家谱包排序文件相对路径（相对于应用数据路径）
-        /// </summary>
-        private const string OrderFileRelativePath = "Data/PlayerChartPackOrder.json";
-
-        private static string OrderFilePath =>
-            PathUtil.Combine(GameRoot.File.Environment.PersistentDataRoot, OrderFileRelativePath);
-
         private static string PlayerChartPacksRootFolderPath =>
             FileManager.GetAppPath(AppPathKind.PlayerChartPacks);
 
@@ -60,20 +51,16 @@ namespace CyanStars.Chart.IO
         /// <summary>
         /// 从磁盘加载全部谱包，包括内置和玩家谱包，并返回加载的谱包
         /// </summary>
-        /// <returns>按展示顺序排列的每张谱包的结果，成功与失败项均包含在内</returns>
-        /// <remarks>内置谱包按 SO 顺序排在最前，玩家谱包按顺序文件记录的顺序排列</remarks>
-        public static async Task<List<ChartPackLoadResult>> LoadAndSortAllChartPacksAsync()
+        /// <returns>每张谱包的加载结果，成功与失败项均包含在内</returns>
+        /// <remarks>内置谱包按 SO 顺序排列在玩家谱包之前</remarks>
+        public static async Task<List<ChartPackLoadResult>> LoadAllChartPacksAsync()
         {
             // 避免反复 get
             string playerChartPacksRootFolderPath = PlayerChartPacksRootFolderPath;
-            string orderFilePath = OrderFilePath;
 
             Task<List<string>> loadInternalPathsTask = LoadInternalChartPackSOAsync();
             List<string> playerPaths = ScanPlayerChartPackPaths(playerChartPacksRootFolderPath);
             Task<List<ChartPackLoadResult>> playerResultsTask = LoadChartPacksAsync(playerPaths, isInternal: false);
-
-            // TODO: 将底层的跨平台读写优化为支持异步的方法
-            IReadOnlyList<string> savedOrder = LoadPlayerChartPacksOrder(orderFilePath, playerChartPacksRootFolderPath);
 
             List<string> internalPaths = await loadInternalPathsTask;
             Task<List<ChartPackLoadResult>> internalResultsTask = LoadChartPacksAsync(internalPaths, isInternal: true);
@@ -81,11 +68,9 @@ namespace CyanStars.Chart.IO
             List<ChartPackLoadResult> internalResults = await internalResultsTask;
             List<ChartPackLoadResult> playerResults = await playerResultsTask;
 
-            List<ChartPackLoadResult> sortedPlayerResults = SortPlayerChartPacks(playerResults, savedOrder);
-
-            var results = new List<ChartPackLoadResult>(internalResults.Count + sortedPlayerResults.Count);
+            var results = new List<ChartPackLoadResult>(internalResults.Count + playerResults.Count);
             results.AddRange(internalResults);
-            results.AddRange(sortedPlayerResults);
+            results.AddRange(playerResults);
             return results;
         }
 
@@ -102,28 +87,6 @@ namespace CyanStars.Chart.IO
                 Debug.Log($"已增量加载谱包 {chartPackFilePath}");
 
             return result;
-        }
-
-        /// <summary>
-        /// 用指定的玩家谱包文件夹名顺序覆盖写入顺序文件
-        /// </summary>
-        /// <param name="chartPackFolderNames">按展示顺序排列的玩家谱包文件夹名</param>
-        /// <returns>是否写入成功</returns>
-        public static bool TrySavePlayerChartPackOrderFile(IReadOnlyList<string> chartPackFolderNames)
-        {
-            var orders = new Dictionary<string, List<string>>
-            {
-                [PlayerChartPacksRootFolderPath] = FilterEmptyOrDuplicateFolderNames(chartPackFolderNames)
-            };
-
-            if (!JsonSerializer.TrySerialize(orders, out string json) ||
-                !FileManager.TryWriteTextToPath(OrderFilePath, json))
-            {
-                Debug.LogWarning("谱包顺序保存失败");
-                return false;
-            }
-
-            return true;
         }
 
         #endregion
@@ -259,120 +222,10 @@ namespace CyanStars.Chart.IO
 
         #endregion
 
-        #region 排序与顺序文件辅助
-
-        /// <summary>
-        /// 加载玩家谱包排序文件
-        /// </summary>
-        private static IReadOnlyList<string> LoadPlayerChartPacksOrder(string orderFilePath, string rootFolderPath)
-        {
-            if (!FileManager.IsFileExists(orderFilePath))
-                return Array.Empty<string>();
-
-            if (!FileManager.TryReadTextFromPath(orderFilePath, out string text))
-            {
-                Debug.LogWarning($"顺序文件读取失败：{orderFilePath}");
-                return Array.Empty<string>();
-            }
-
-            Dictionary<string, List<string>>? orderMap =
-                JsonLoadHelper.LoadData<Dictionary<string, List<string>>>(text);
-
-            if (orderMap == null)
-            {
-                Debug.LogWarning($"顺序文件反序列化失败：{orderFilePath}");
-                return Array.Empty<string>();
-            }
-
-            foreach (KeyValuePair<string, List<string>> pair in orderMap)
-            {
-                if (!PathUtil.PathEquals(pair.Key, rootFolderPath))
-                    continue;
-
-                if (pair.Value == null)
-                {
-                    Debug.LogWarning($"顺序文件中根目录的顺序为空：{rootFolderPath}，文件：{orderFilePath}");
-                    return Array.Empty<string>();
-                }
-
-                return FilterEmptyOrDuplicateFolderNames(pair.Value);
-            }
-
-            Debug.LogWarning($"顺序文件缺少根目录键：{rootFolderPath}，文件：{orderFilePath}，现有键：{string.Join(", ", orderMap.Keys)}");
-            return Array.Empty<string>();
-        }
-
-        private static List<ChartPackLoadResult> SortPlayerChartPacks(
-            IReadOnlyList<ChartPackLoadResult> chartPacks,
-            IReadOnlyList<string> savedOrder
-        )
-        {
-            var pendingResults = new Dictionary<string, ChartPackLoadResult>(chartPacks.Count, PathUtil.PathComparer);
-            foreach (ChartPackLoadResult chartPack in chartPacks)
-            {
-                string folderName = GetChartPackFolderName(chartPack.SourcePath);
-                pendingResults.Add(folderName, chartPack);
-            }
-
-            var orderedResults = new List<ChartPackLoadResult>(chartPacks.Count);
-
-            // 按已保存顺序还原磁盘上的实际名称，找不到说明谱包已删除
-            foreach (string savedName in savedOrder)
-            {
-                if (!pendingResults.TryGetValue(savedName, out ChartPackLoadResult chartPack))
-                    continue;
-
-                orderedResults.Add(chartPack);
-                pendingResults.Remove(savedName);
-            }
-
-            // 新增谱包按名称序追加到末尾
-            var newNames = new List<string>(pendingResults.Keys);
-            newNames.Sort(CompareFolderNames);
-            foreach (string name in newNames)
-            {
-                orderedResults.Add(pendingResults[name]);
-            }
-
-            return orderedResults;
-        }
-
-        /// <summary>
-        /// 过滤文件夹名中的空项与重复项
-        /// </summary>
-        /// <param name="folderNames">待过滤的文件夹名，可以包含 null 项</param>
-        /// <returns>保持原顺序的文件夹名列表</returns>
-        private static List<string> FilterEmptyOrDuplicateFolderNames(IEnumerable<string?> folderNames)
-        {
-            var names = new List<string>();
-            var usedNames = new HashSet<string>(PathUtil.PathComparer);
-
-            foreach (string? name in folderNames)
-            {
-                if (!string.IsNullOrEmpty(name) && usedNames.Add(name))
-                    names.Add(name);
-            }
-
-            return names;
-        }
-
         private static string GetWorkspacePath(string chartPackMetaFilePath)
         {
             return Path.GetDirectoryName(PathUtil.Normalize(chartPackMetaFilePath)) ?? string.Empty;
         }
-
-        private static string GetChartPackFolderName(string chartPackFilePath)
-        {
-            return PathUtil.GetName(GetWorkspacePath(chartPackFilePath));
-        }
-
-        private static int CompareFolderNames(string first, string second)
-        {
-            int comparison = StringComparer.OrdinalIgnoreCase.Compare(first, second);
-            return comparison != 0 ? comparison : StringComparer.Ordinal.Compare(first, second);
-        }
-
-        #endregion
 
     }
 
