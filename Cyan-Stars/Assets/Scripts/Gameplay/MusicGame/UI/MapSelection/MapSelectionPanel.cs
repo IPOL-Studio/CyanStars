@@ -56,11 +56,6 @@ namespace CyanStars.Gameplay.MusicGame
             chartPackSelectionPopup.Init(chartModule);
             chartPackSelectionPopup.OnClosed += OnChartPackSelectionPopupClosed;
 
-            // 弹窗需要显示在屏幕模糊层之上，因此挂到全局 Overlay 画布下
-            Transform popupRoot = GameRoot.UI.PopupOverlayCanvas.transform;
-            chartPackInfoPopup.transform.SetParent(popupRoot, false);
-            chartPackSelectionPopup.transform.SetParent(popupRoot, false);
-
             // 查找、初始化、注册选曲页子页面组件
             var pages = this.GetComponentsInChildren<IMapSelectionPage>(true);
             foreach (var page in pages)

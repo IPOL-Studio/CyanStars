@@ -2,12 +2,13 @@
 
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using CyanStars.Chart;
 using CyanStars.Framework;
-using CyanStars.Gameplay.ChartEditor;
 using CyanStars.Gameplay.ChartEditor.Procedure;
 using CyanStars.Gameplay.MusicGame;
+using CyanStars.Utils;
 using CyanStars.Utils.ScrollRectEx;
 using CyanStars.Utils.SelectableUI;
 using TMPro;
@@ -57,18 +58,6 @@ namespace CyanStars
         private SelectableStateObserver copyChartPackStateObserver = null!;
 
         [SerializeField]
-        private Button moveUpChartPackButton = null!;
-
-        [SerializeField]
-        private SelectableStateObserver moveUpChartPackStateObserver = null!;
-
-        [SerializeField]
-        private Button moveDownChartPackButton = null!;
-
-        [SerializeField]
-        private SelectableStateObserver moveDownChartPackStateObserver = null!;
-
-        [SerializeField]
         private Button deleteChartPackButton = null!;
 
         [SerializeField]
@@ -86,18 +75,6 @@ namespace CyanStars
 
         [SerializeField]
         private SelectableStateObserver copyChartStateObserver = null!;
-
-        [SerializeField]
-        private Button moveUpChartButton = null!;
-
-        [SerializeField]
-        private SelectableStateObserver moveUpChartStateObserver = null!;
-
-        [SerializeField]
-        private Button moveDownChartButton = null!;
-
-        [SerializeField]
-        private SelectableStateObserver moveDownChartStateObserver = null!;
 
         [SerializeField]
         private Button deleteButton = null!;
@@ -158,13 +135,9 @@ namespace CyanStars
             BindButton(importChartPackButton, OnImportChartPackButtonClicked);
             BindButton(openChartPackFolderButton, OnOpenChartPackFolderButtonClicked);
             BindButton(copyChartPackButton, OnCopyChartPackButtonClicked);
-            BindButton(moveUpChartPackButton, OnMoveUpChartPackButtonClicked);
-            BindButton(moveDownChartPackButton, OnMoveDownChartPackButtonClicked);
             BindButton(deleteChartPackButton, OnDeleteChartPackButtonClicked);
             BindButton(createChartButton, OnCreateChartButtonClicked);
             BindButton(copyChartButton, OnCopyChartButtonClicked);
-            BindButton(moveUpChartButton, OnMoveUpChartButtonClicked);
-            BindButton(moveDownChartButton, OnMoveDownChartButtonClicked);
             BindButton(deleteButton, OnDeleteChartButtonClicked);
             BindButton(enterChartEditorButton, OnEnterChartEditorButtonClicked);
         }
@@ -264,8 +237,6 @@ namespace CyanStars
         {
             int selectedChartPackIndex = chartModule.SelectedChartPackIndex;
             copyChartPackStateObserver.SetInteractable(true);
-            moveUpChartPackStateObserver.SetInteractable(chartModule.CanMoveUp(selectedChartPackIndex));
-            moveDownChartPackStateObserver.SetInteractable(chartModule.CanMoveDown(selectedChartPackIndex));
             deleteChartPackStateObserver.SetInteractable(chartModule.CanDeleteChartPack(selectedChartPackIndex));
         }
 
@@ -275,8 +246,6 @@ namespace CyanStars
             int chartIndex = chartModule.SelectedChartIndex ?? -1;
             createChartStateObserver.SetInteractable(chartModule.CanCreateChart(chartPackIndex));
             copyChartStateObserver.SetInteractable(chartModule.CanModifyChart(chartPackIndex, chartIndex));
-            moveUpChartStateObserver.SetInteractable(chartModule.CanMoveUpChart(chartPackIndex, chartIndex));
-            moveDownChartStateObserver.SetInteractable(chartModule.CanMoveDownChart(chartPackIndex, chartIndex));
             deleteChartStateObserver.SetInteractable(chartModule.CanModifyChart(chartPackIndex, chartIndex));
             enterChartEditorStateObserver.SetInteractable(chartModule.CanModifyChart(chartPackIndex, chartIndex));
         }
@@ -318,10 +287,6 @@ namespace CyanStars
 
                 await chartModule.CopyChartAsync(chartModule.SelectedChartPackIndex, chartIndex);
             });
-
-        private void OnMoveUpChartButtonClicked() => RunSelectedChartAction(chartModule.MoveUpChart);
-
-        private void OnMoveDownChartButtonClicked() => RunSelectedChartAction(chartModule.MoveDownChart);
 
         private void OnDeleteChartButtonClicked() => RunSelectedChartAction(chartModule.DeleteChart);
 
@@ -396,21 +361,6 @@ namespace CyanStars
                 int selectedChartPackIndex = chartModule.SelectedChartPackIndex;
                 await chartModule.CopyChartPackAsync(selectedChartPackIndex);
             });
-
-        private void OnMoveUpChartPackButtonClicked() => MoveSelectedChartPack(true);
-        private void OnMoveDownChartPackButtonClicked() => MoveSelectedChartPack(false);
-
-        private void MoveSelectedChartPack(bool moveUp)
-        {
-            if (isOperationRunning)
-                return;
-
-            int selectedChartPackIndex = chartModule.SelectedChartPackIndex;
-            if (moveUp)
-                chartModule.MoveUp(selectedChartPackIndex);
-            else
-                chartModule.MoveDown(selectedChartPackIndex);
-        }
 
         private void OnDeleteChartPackButtonClicked()
         {
