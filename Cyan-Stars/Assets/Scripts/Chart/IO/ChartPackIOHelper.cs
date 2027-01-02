@@ -21,11 +21,6 @@ namespace CyanStars.Chart.IO
         /// </summary>
         public const string ChartPackFileName = "ChartPack.json";
 
-        /// <summary>
-        /// 谱包内存放曲绘、音频等资源文件的文件夹名
-        /// </summary>
-        public const string ChartPackAssetsFolder = "Assets";
-
         #endregion
 
         #region 加载

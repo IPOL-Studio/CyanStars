@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.Diagnostics.Contracts;
 using CatAsset.Runtime;
 using CyanStars.Chart;
-using CyanStars.Chart.IO;
 using CyanStars.Framework;
 using CyanStars.Framework.File;
 using CyanStars.Framework.File.Staging;
@@ -231,7 +230,7 @@ namespace CyanStars.Gameplay.ChartEditor.Model
                 return false;
 
             string relativePath = PathUtil.Combine(
-                ChartPackIOHelper.ChartPackAssetsFolder,
+                "Assets", // 谱包内放置曲绘、音频等资源的目录
                 targetFileName ?? handle.EntryName
             );
 

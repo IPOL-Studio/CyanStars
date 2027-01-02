@@ -265,7 +265,7 @@ namespace CyanStars.Chart
         {
             if (chartPackData.ChartMetaDatas.Count != 4)
             {
-                Debug.LogWarning($"内置谱包的谱面数量不正确：{chartPackData.Title}，当前已允许加载，正式发布时应当修复");
+                Debug.LogError($"内置谱包的谱面数量不正确：{chartPackData.Title}，当前已允许加载，正式发布时应当修复");
                 return ChartPackLoadIssue.InternalChartPackChartCountIncorrect;
             }
             if (chartPackData.ChartMetaDatas[0].Difficulty != ChartDifficulty.KuiXing ||
@@ -273,7 +273,7 @@ namespace CyanStars.Chart
                 chartPackData.ChartMetaDatas[2].Difficulty != ChartDifficulty.TianShu ||
                 chartPackData.ChartMetaDatas[3].Difficulty != ChartDifficulty.WuYin)
             {
-                Debug.LogWarning($"内置谱包的难度顺序不正确：{chartPackData.Title}，当前已允许加载，正式发布时应当修复");
+                Debug.LogError($"内置谱包的难度顺序不正确：{chartPackData.Title}，当前已允许加载，正式发布时应当修复");
                 return ChartPackLoadIssue.InternalChartPackChartOrderIncorrect;
             }
             return null;
