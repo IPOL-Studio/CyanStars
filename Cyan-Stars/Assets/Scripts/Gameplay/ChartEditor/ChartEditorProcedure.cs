@@ -68,7 +68,7 @@ namespace CyanStars.Gameplay.ChartEditor.Procedure
 
             // 从磁盘重新加载一份独立副本，避免制谱器修改 ChartModule 内存中的数据
             string sourceChartPackPath = chartModule.SelectedRuntimeChartPack.SourcePath;
-            ChartPackLoadResult loadResult = await ChartModule.LoadChartPackCopyAsync(sourceChartPackPath);
+            ChartPackLoadResult loadResult = await ChartModule.LoadChartPackAsync(sourceChartPackPath);
             RuntimeChartPack chartPack = loadResult.ChartPack
                 ?? throw new InvalidOperationException($"进入制谱器时无法加载谱包：{sourceChartPackPath}");
             ChartData chartData = await ChartDataLoader.LoadAsync(chartPack, chartMetadataIndex)

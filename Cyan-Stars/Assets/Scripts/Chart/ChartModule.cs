@@ -213,11 +213,11 @@ namespace CyanStars.Chart
         }
 
         /// <summary>
-        /// 从磁盘加载一份独立的玩家谱包副本，不修改内存中的谱包列表与选中状态
+        /// 从磁盘加载单个玩家谱包，不修改内存中的谱包列表与选中状态
         /// </summary>
         /// <param name="chartPackFilePath">谱包索引文件的路径</param>
         /// <returns>加载结果；无法加载时 <see cref="ChartPackLoadResult.ChartPack"/> 为 null</returns>
-        public static async Task<ChartPackLoadResult> LoadChartPackCopyAsync(string chartPackFilePath)
+        public static async Task<ChartPackLoadResult> LoadChartPackAsync(string chartPackFilePath)
         {
             return await LoadChartPackAsync(chartPackFilePath, isInternal: false);
         }
