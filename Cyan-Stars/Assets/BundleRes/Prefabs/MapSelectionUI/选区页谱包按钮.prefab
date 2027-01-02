@@ -183,12 +183,16 @@ PrefabInstance:
       objectReference: {fileID: 5663391093900905203}
     - target: {fileID: 3876099574899514790, guid: 5a80a8497a848f7448e263506e7997b4, type: 3}
       propertyPath: rectTransformToChangeScale.Array.size
-      value: 3
+      value: 4
       objectReference: {fileID: 0}
     - target: {fileID: 3876099574899514790, guid: 5a80a8497a848f7448e263506e7997b4, type: 3}
       propertyPath: 'rectTransformToChangeScale.Array.data[2]'
       value: 
       objectReference: {fileID: 7626222146604973084}
+    - target: {fileID: 3876099574899514790, guid: 5a80a8497a848f7448e263506e7997b4, type: 3}
+      propertyPath: 'rectTransformToChangeScale.Array.data[3]'
+      value: 
+      objectReference: {fileID: 6642843621845278313}
     - target: {fileID: 7757076495624774868, guid: 5a80a8497a848f7448e263506e7997b4, type: 3}
       propertyPath: m_Pivot.x
       value: 0.5
