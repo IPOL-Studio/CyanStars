@@ -68,6 +68,17 @@ namespace CyanStars.Framework.GameObjectPool
         }
 
         /// <summary>
+        /// 使用模板从池中同步获取一个游戏对象，对象池不存在时会自动创建
+        /// </summary>
+        /// <param name="template">对象模板</param>
+        /// <param name="parent">父节点</param>
+        /// <returns>池中的游戏对象</returns>
+        public GameObject GetGameObject(GameObject template, Transform parent = null)
+        {
+            return CatAsset.Runtime.GameObjectPoolManager.Get(template, parent);
+        }
+
+        /// <summary>
         ///  使用预制体名将游戏对象归还池中
         /// </summary>
         public void ReleaseGameObject(string prefabName, GameObject go)

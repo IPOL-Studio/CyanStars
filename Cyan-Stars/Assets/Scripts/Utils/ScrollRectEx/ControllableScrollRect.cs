@@ -4,12 +4,12 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-namespace CyanStars.Utils
+namespace CyanStars.Utils.ScrollRectEx
 {
     /// <summary>
-    /// 自定义 ScrollRect，用于分离鼠标拖拽和滚轮的控制和静默更新
+    /// 扩展 ScrollRect，支持开关拖拽和静默设置归一化位置。
     /// </summary>
-    public class CustomScrollRect : ScrollRect
+    public class ControllableScrollRect : ScrollRect
     {
         #region 分离鼠标拖拽与滚轮滚动
 

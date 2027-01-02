@@ -25,5 +25,11 @@ namespace CyanStars.Gameplay.MusicGame
         {
             canvasGroup.DOFade(0f, FadeDuration).SetEase(args.AnimationEase);
         }
+
+        public void ResetState()
+        {
+            canvasGroup.DOKill();
+            canvasGroup.alpha = 0f;
+        }
     }
 }

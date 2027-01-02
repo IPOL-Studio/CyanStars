@@ -157,6 +157,22 @@ namespace CyanStars.Framework.UI
         }
 
         /// <summary>
+        /// 获取指定 UI 组的根节点。
+        /// </summary>
+        /// <param name="groupName">UI 组名称。</param>
+        /// <returns>UI 组的根节点。</returns>
+        /// <exception cref="Exception">UI 组未定义。</exception>
+        public Transform GetUIGroupRoot(string groupName)
+        {
+            if (!UIGroupDict.TryGetValue(groupName, out UIGroup group))
+            {
+                throw new Exception($"UI组{groupName}未定义");
+            }
+
+            return group.UIRoot.transform;
+        }
+
+        /// <summary>
         /// 获取UI组
         /// </summary>
         private UIGroup GetUIGroup(Type type, out UIDataAttribute uiData)

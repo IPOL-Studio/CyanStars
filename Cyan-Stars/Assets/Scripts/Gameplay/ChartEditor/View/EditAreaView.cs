@@ -9,7 +9,7 @@ using CyanStars.Chart;
 using CyanStars.Framework;
 using CyanStars.Gameplay.ChartEditor.Model;
 using CyanStars.Gameplay.ChartEditor.ViewModel;
-using CyanStars.Utils;
+using CyanStars.Utils.ScrollRectEx;
 using DG.Tweening;
 using Gameplay.ChartEditor;
 using ObservableCollections;
@@ -59,7 +59,7 @@ namespace CyanStars.Gameplay.ChartEditor.View
         private Previewer previewer = null!;
 
         [SerializeField]
-        private CustomScrollRect scrollRect = null!;
+        private ControllableScrollRect scrollRect = null!;
 
         [SerializeField]
         private RectTransform judgeLineRect = null!;

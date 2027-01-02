@@ -25,6 +25,12 @@ namespace CyanStars.Gameplay.MusicGame
             gameObject.SetActive(false);
         }
 
+        private void OnDestroy()
+        {
+            tween?.Kill();
+            tween = null;
+        }
+
         /// <summary>
         /// 设置职务和 staff 文本
         /// </summary>

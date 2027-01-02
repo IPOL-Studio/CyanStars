@@ -3,6 +3,7 @@
     "rootNamespace": "CyanStars",
     "references": [
         "GUID:a6b40c9ae77eca3438197e7d0aafc4d6",
+        "GUID:f86fff73e27070d2b9a01de1a73ed02f",
         "GUID:d8b63aba1907145bea998dd612889d6b",
         "GUID:df380645f10b7bc4b97d4f5eb6303d95",
         "GUID:15fc0a57446b3144c949da3e2b9737a9",
@@ -17,7 +18,7 @@
         "GUID:f02da9ca564ed54499f6f43d8249d415",
         "GUID:f7c3854fe92796b44ace45670f7ee36c",
         "GUID:c685d05731421f64287ad6d13be5af0e",
-        "GUID:f86fff73e27070d2b9a01de1a73ed02f"
+        "GUID:174b432621f01fb418be26ffc6c90e22"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

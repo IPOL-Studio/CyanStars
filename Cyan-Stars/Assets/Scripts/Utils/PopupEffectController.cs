@@ -52,6 +52,21 @@ namespace CyanStars.Utils
         }
 
         /// <summary>
+        /// 立即重置弹窗的显示状态与动画。
+        /// </summary>
+        /// <remarks>会使正在播放的打开或关闭动画任务抛出 <see cref="OperationCanceledException"/>。</remarks>
+        public void ResetState()
+        {
+            operationVersion++;
+            activeSequence?.Kill();
+            activeSequence = null;
+            canvasGroup ??= GetComponent<CanvasGroup>();
+            rectTransform ??= (RectTransform)transform;
+            ApplyClosedState();
+            NotifyAlphaChanged();
+        }
+
+        /// <summary>
         /// 播放弹窗打开动画。
         /// </summary>
         /// <param name="token">用于取消动画的令牌。</param>

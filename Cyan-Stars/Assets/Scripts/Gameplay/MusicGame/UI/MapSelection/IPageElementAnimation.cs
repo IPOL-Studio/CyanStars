@@ -4,5 +4,6 @@ namespace CyanStars.Gameplay.MusicGame
     {
         void OnEnter(MapSelectionPageChangeArgs args);
         void OnExit(MapSelectionPageChangeArgs args);
+        void ResetState();
     }
 }

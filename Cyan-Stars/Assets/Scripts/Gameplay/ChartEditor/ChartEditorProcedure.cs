@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using CatAsset.Runtime;
 using CyanStars.Chart;
+using CyanStars.Chart.IO;
 using CyanStars.Framework;
 using CyanStars.Framework.FSM;
 using Gameplay.ChartEditor;
@@ -61,8 +62,17 @@ namespace CyanStars.Gameplay.ChartEditor.Procedure
             sceneRoot!.gameObject.SetActive(false);
 
             var chartModule = GameRoot.GetDataModule<ChartModule>();
-            if (chartModule.SelectedChartIndex != null)
-                await chartModule.LoadSelectedChartDataAsync();
+
+            int chartMetadataIndex = chartModule.SelectedChartIndex
+                ?? throw new InvalidOperationException("进入制谱器时未选中谱面");
+
+            // 从磁盘重新加载一份独立副本，避免制谱器修改 ChartModule 内存中的数据
+            string sourceChartPackPath = chartModule.SelectedRuntimeChartPack.SourcePath;
+            ChartPackLoadResult loadResult = await ChartModule.LoadChartPackAsync(sourceChartPackPath);
+            RuntimeChartPack chartPack = loadResult.ChartPack
+                ?? throw new InvalidOperationException($"进入制谱器时无法加载谱包：{sourceChartPackPath}");
+            ChartData chartData = await ChartDataLoader.LoadAsync(chartPack, chartMetadataIndex)
+                ?? throw new InvalidOperationException("进入制谱器时无法加载谱面数据");
 
             List<string> assetsToInit = ChartEditorAssetHelper.AllPaths;
             await GameRoot.Asset.BatchLoadAssetAsync(assetsToInit).BindTo(sceneRoot.gameObject);
@@ -70,7 +80,7 @@ namespace CyanStars.Gameplay.ChartEditor.Procedure
             sceneRoot.gameObject.SetActive(true);
 
             // 初始化场景
-            sceneRoot.InitSceneRoot();
+            sceneRoot.InitSceneRoot(chartPack, chartMetadataIndex, chartData);
         }
 
         public override void OnUpdate(float deltaTime)
