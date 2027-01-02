@@ -3,7 +3,7 @@
 using System;
 using System.Collections.Generic;
 using CyanStars.Chart;
-using CyanStars.Chart.Loading;
+using CyanStars.Chart.IO;
 using CyanStars.Framework.File;
 using CyanStars.Framework.File.Serialization;
 using CyanStars.Gameplay.ChartEditor.Model;
@@ -23,7 +23,7 @@ namespace CyanStars.Gameplay.ChartEditor.Management
     /// </remarks>
     public static class ChartEditorSaver
     {
-        private const string ChartPackFileName = ChartPackDataLoader.ChartPackFileName;
+        private const string ChartPackFileName = ChartPackIOHelper.ChartPackFileName;
 
 
         /// <summary>

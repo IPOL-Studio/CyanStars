@@ -60,7 +60,8 @@ namespace CyanStars
 
             newChartPackButton.onClick.AddListener(() =>
                 {
-                    chartModule.CancelSelectChartPackData();
+                    if (chartModule.CreateNewChartPack() == null)
+                        return;
                     GameRoot.ChangeProcedure<ChartEditorProcedure>();
                 }
             );
@@ -77,18 +78,14 @@ namespace CyanStars
 
                     bool dialogOpened = GameRoot.File.TryOpenLoadFolderPathBrowser(async sourceFolderPath =>
                         {
-                            // 整个谱包目录复制进玩家谱包目录，之后的编辑都针对这份导入副本
-                            if (!chartModule.TryCopyChartPackToPlayerFolder(sourceFolderPath, out string chartPackFilePath))
+                            // 整个谱包目录复制进玩家谱包目录并选中，之后的编辑都针对这份导入副本
+                            RuntimeChartPack? importedChartPack = await chartModule.ImportChartPackAsync(sourceFolderPath);
+                            if (importedChartPack == null)
                             {
-                                chartPackFilePathText.text = "复制谱包到玩家数据目录失败，具体原因见日志";
+                                chartPackFilePathText.text = "复制或加载谱包失败，具体原因见日志";
                                 return;
                             }
-
-                            // 加载谱包并选中
-                            await chartModule.SetSingleChartPackFromDisk(chartPackFilePath);
-                            chartModule.SelectChartPackData(0);
-                            // 谱包已在前面加载并选中，取不到说明流程出错，让它直接崩溃
-                            chartPackFilePathText.text = chartModule.SelectedRuntimeChartPack!.ChartPackData.Title;
+                            chartPackFilePathText.text = importedChartPack.ChartPackData.Title;
 
                             // 清空旧谱面列表，生成新谱面列表
                             for (int i = chartsFrame.transform.childCount - 2; i >= 0; i--)
@@ -107,7 +104,7 @@ namespace CyanStars
                                 int index = i;
                                 button.Button.onClick.AddListener(async () =>
                                     {
-                                        chartModule.PreSelectChartData(index);
+                                        chartModule.PreSelectChart(index);
                                         GameRoot.ChangeProcedure<ChartEditorProcedure>();
                                     }
                                 );
@@ -128,7 +125,8 @@ namespace CyanStars
 
             newChartButton.onClick.AddListener(() =>
                 {
-                    chartModule.CancelSelectChartData();
+                    if (!chartModule.CreateNewChart(chartModule.SelectedChartPackIndex))
+                        return;
                     GameRoot.ChangeProcedure<ChartEditorProcedure>();
                 }
             );

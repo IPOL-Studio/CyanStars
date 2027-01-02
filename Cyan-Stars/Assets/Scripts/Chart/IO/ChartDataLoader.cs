@@ -5,7 +5,7 @@ using CyanStars.Framework;
 using CyanStars.Utils;
 using UnityEngine;
 
-namespace CyanStars.Chart.Loading
+namespace CyanStars.Chart.IO
 {
     /// <summary>
     /// 谱面数据加载器 — 负责加载单个谱面数据

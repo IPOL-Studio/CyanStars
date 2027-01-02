@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.Diagnostics.Contracts;
 using CatAsset.Runtime;
 using CyanStars.Chart;
-using CyanStars.Chart.Loading;
 using CyanStars.Framework;
 using CyanStars.Framework.File;
 using CyanStars.Framework.File.Staging;
@@ -129,8 +128,8 @@ namespace CyanStars.Gameplay.ChartEditor.Model
         /// </summary>
         /// <param name="workspacePath">工作区绝对路径（谱包索引文件所在路径）</param>
         /// <param name="chartMetaDataIndex">谱面在谱包元数据中的索引</param>
-        /// <param name="chartPackData">要修改的谱包数据，注意请先深拷贝一份</param>
-        /// <param name="chartData">要修改的谱面数据，注意请先深拷贝一份</param>
+        /// <param name="chartPackData">要修改的谱包数据</param>
+        /// <param name="chartData">要修改的谱面数据</param>
         public ChartEditorModel(string workspacePath,
             int chartMetaDataIndex,
             ChartPackData chartPackData,
@@ -231,7 +230,7 @@ namespace CyanStars.Gameplay.ChartEditor.Model
                 return false;
 
             string relativePath = PathUtil.Combine(
-                ChartPackDataLoader.ChartPackAssetsFolder,
+                "Assets", // 谱包内放置曲绘、音频等资源的目录
                 targetFileName ?? handle.EntryName
             );
 

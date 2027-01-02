@@ -1,4 +1,4 @@
-﻿#nullable enable
+#nullable enable
 
 using System;
 using System.Collections.Generic;
@@ -61,8 +61,8 @@ namespace CyanStars.Gameplay.ChartEditor.Procedure
             sceneRoot!.gameObject.SetActive(false);
 
             var chartModule = GameRoot.GetDataModule<ChartModule>();
-            if (chartModule.SelectedChartPackIndex != null && chartModule.SelectedChartIndex != null)
-                await chartModule.LoadChartDataAsync();
+            if (chartModule.SelectedChartIndex != null)
+                await chartModule.LoadSelectedChartDataAsync();
 
             List<string> assetsToInit = ChartEditorAssetHelper.AllPaths;
             await GameRoot.Asset.BatchLoadAssetAsync(assetsToInit).BindTo(sceneRoot.gameObject);

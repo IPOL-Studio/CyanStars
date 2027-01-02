@@ -108,6 +108,7 @@ namespace CyanStars.Chart
         /// </summary>
         public ChartPackData(ChartPackData oldChartPackData)
         {
+            DataVersion = oldChartPackData.DataVersion;
             Uid = oldChartPackData.Uid;
             Title = oldChartPackData.Title;
             MusicVersionDatas = oldChartPackData.MusicVersionDatas;

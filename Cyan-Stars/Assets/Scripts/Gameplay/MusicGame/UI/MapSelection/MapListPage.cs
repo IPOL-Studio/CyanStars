@@ -145,7 +145,7 @@ namespace CyanStars.Gameplay.MusicGame
             // 在谱包轮盘中选中谱包
             if (mapItem.Data == null)
                 throw new NullReferenceException(nameof(mapItem.Data));
-            chartModule.SelectChartPackData(mapItem.Data.Index);
+            chartModule.SelectChartPack(mapItem.Data.Index);
 
             // 将选中的谱面移到圆环中央，即使当前已经选中也执行
             circularMapList.MoveToItemAt(mapItem.Data!.Index);
