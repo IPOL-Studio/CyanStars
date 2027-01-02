@@ -30,10 +30,13 @@ namespace CyanStars.Gameplay.MusicGame
         private Button showInfoButton = null!;
 
         [SerializeField]
-        private ChartPackSelectionPopup chartPackSelectionPopup = null!;
+        private ChartPackInfoPopup chartPackInfoPopupPrefab = null!;
 
         [SerializeField]
+        private ChartPackSelectionPopup chartPackSelectionPopupPrefab = null!;
+
         private ChartPackInfoPopup chartPackInfoPopup = null!;
+        private ChartPackSelectionPopup chartPackSelectionPopup = null!;
 
 
         public StarController StarController = null!;
@@ -52,6 +55,10 @@ namespace CyanStars.Gameplay.MusicGame
         protected override void OnCreate()
         {
             chartModule = GameRoot.GetDataModule<ChartModule>();
+
+            Transform popupRoot = GameRoot.UI.GetUIGroupRoot(UIConst.UIGroupPopup);
+            chartPackInfoPopup = Instantiate(chartPackInfoPopupPrefab, popupRoot);
+            chartPackSelectionPopup = Instantiate(chartPackSelectionPopupPrefab, popupRoot);
 
             chartPackSelectionPopup.Init(chartModule);
             chartPackSelectionPopup.OnClosed += OnChartPackSelectionPopupClosed;
